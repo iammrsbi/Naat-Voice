@@ -40,16 +40,17 @@ object WavExporter {
                     if (mime.startsWith("audio/")) { audioTrack = i; format = f; break }
                 }
                 require(audioTrack >= 0 && format != null) { "No audio track found" }
+                val selectedFormat = format ?: error("No audio format")
                 extractor.selectTrack(audioTrack)
-                val mime = format!!.getString(MediaFormat.KEY_MIME)!!
+                val mime = selectedFormat.getString(MediaFormat.KEY_MIME)!!
                 decoder = MediaCodec.createDecoderByType(mime)
-                decoder.configure(format, null, null, 0)
+                decoder.configure(selectedFormat, null, null, 0)
                 decoder.start()
                 val info = MediaCodec.BufferInfo()
                 var inputDone = false
                 var outputDone = false
-                var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                var sampleRate = selectedFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                var channels = selectedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                 var pcmEncoding = AudioFormatEncoding.PCM_16
                 var dsp: DspProcessor? = null
                 var output = BufferedOutputStream(FileOutputStream(temp))
