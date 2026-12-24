@@ -32,7 +32,8 @@ import kotlinx.coroutines.delay
 
 private val BG=Color(0xFF070B14)
 private val PANEL=Color(0xFF121D2D)
-private val NEON=Color(0xFF20E6D2)
+private val accentState=mutableStateOf(Color(0xFF20E6D2))
+private val NEON get()=accentState.value
 private val MUTED=Color(0xFF91A2B9)
 private enum class Page { PEDAL,LIVE,FX,PRESETS,FILES }
 private data class Preset(val name:String,val delay:Int,val feedback:Float,val echo:Float,val reverb:Float,val decay:Float)
@@ -105,7 +106,7 @@ class MainActivity:ComponentActivity(){
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
      Page.LIVE->Live(live,status,p,{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
-     Page.FX->Fx(p,theme,{p=it},{theme=it})
+     Page.FX->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Titanium"->Color(0xFFB9C8D8);"Blue Glass"->Color(0xFF438BFF);"Light"->Color(0xFF007F79);else->Color(0xFF20E6D2)}})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
       try{val mp=player;if(mp!=null){if(playing){mp.pause();playing=false}else{mp.start();playing=true;fileStatus="Playing selected file"}}else fileStatus="Select an audio file first"}catch(t:Throwable){fileStatus=t.message?:"Playback failed"}
