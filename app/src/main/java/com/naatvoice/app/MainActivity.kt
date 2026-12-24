@@ -108,7 +108,7 @@ class MainActivity:ComponentActivity(){
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
       try{val mp=player;if(mp!=null){if(playing){mp.pause();playing=false}else{mp.start();playing=true;fileStatus="Playing selected file"}}else fileStatus="Select an audio file first"}catch(t:Throwable){fileStatus=t.message?:"Playback failed"}
-     },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}},{try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0})
+     },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}}, { val uri=fileUri; if(uri==null) fileStatus="Select an audio file first" else { fileStatus="Exporting processed WAV…"; WavExporter.export(this@MainActivity,uri,p){fileStatus=it} } }, {try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0})
     }
     Nav(page){page=it}
    }
@@ -188,7 +188,7 @@ class MainActivity:ComponentActivity(){
  LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){items(presets){pr->Row(Modifier.fillMaxWidth().background(if(selected==pr.name)Color(0xFF14343B) else PANEL,RoundedCornerShape(11.dp)).clickable{apply(pr)}.padding(11.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp);Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)};Text("APPLY",color=NEON,fontSize=9.sp)}}}
  }
 }
-@Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,stop:()->Unit){
+@Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit){
  Column(Modifier.fillMaxWidth().weight(1f).padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
  Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
  Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
@@ -196,8 +196,8 @@ class MainActivity:ComponentActivity(){
  Slider(value=position.toFloat().coerceIn(0f,duration.coerceAtLeast(1).toFloat()),onValueChange={seek(it.toInt())},valueRange=0f..duration.coerceAtLeast(1).toFloat())
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clock(position),color=MUTED,fontSize=9.sp);Text(clock(duration),color=MUTED,fontSize=9.sp)}
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Button(onClick=play,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(playing)"PAUSE" else "PLAY")};OutlinedButton(onClick=stop,modifier=Modifier.weight(1f)){Text("STOP",color=Color.White)}}
- Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume)
- Text("MP3 / WAV / M4A file selection and playback are supported by Android media codecs.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
+ Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume);Button(onClick=export,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text("EXPORT EFFECTS AS WAV",fontWeight=FontWeight.Black)}
+ Text("MP3 / WAV / M4A import, playback and effect-processed stereo WAV export.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
  }}}
 }
 @Composable private fun Nav(page:Page,select:(Page)->Unit){Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(5.dp)){Page.values().forEach{p->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(8.dp)).clickable{select(p)}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(p.name,color=if(page==p)NEON else MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold)}}}}
