@@ -102,7 +102,7 @@ class MainActivity:ComponentActivity(){
      Page.PEDAL->Pedal(p,locked,bpm,{p=it},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
-     },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000)bpm=(60000L/(now-lastTap)).toInt().coerceIn(30,300);lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
+     },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
      Page.LIVE->Live(live,status,p,{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
      Page.FX->Fx(p,theme,{p=it},{theme=it})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,mode=DelayMode.STANDARD);page=Page.PEDAL}
