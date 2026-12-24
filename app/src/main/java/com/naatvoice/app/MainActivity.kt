@@ -1,13 +1,20 @@
 package com.naatvoice.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -17,114 +24,187 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 
-private val Bg = Color(0xFF090D18)
-private val Aqua = Color(0xFF20E6D2)
+private val BG=Color(0xFF070B14)
+private val PANEL=Color(0xFF121D2D)
+private val NEON=Color(0xFF20E6D2)
+private val MUTED=Color(0xFF91A2B9)
+private enum class Page { PEDAL,LIVE,FX,PRESETS,FILES }
+private data class Preset(val name:String,val delay:Int,val feedback:Float,val echo:Float,val reverb:Float,val decay:Float)
+private val presets=listOf(
+Preset("Naat Khawani",380,.35f,.40f,.45f,2.8f),Preset("Hamd",250,.25f,.34f,.30f,2.2f),
+Preset("Manqabat",450,.45f,.48f,.55f,3f),Preset("Live Stage",320,.30f,.42f,.60f,3.2f),
+Preset("Masjid Hall",520,.28f,.38f,.68f,3.8f),Preset("Short Slap",90,.16f,.30f,.12f,1.1f),
+Preset("Warm Voice",290,.24f,.38f,.32f,2f),Preset("Wide Stereo",420,.34f,.48f,.42f,2.7f),
+Preset("Deep Hall",610,.40f,.42f,.72f,4f),Preset("Soft Echo",360,.22f,.28f,.38f,2.4f),
+Preset("Bright Recital",270,.20f,.35f,.28f,1.9f),Preset("Qawwali Space",480,.48f,.52f,.58f,3.3f),
+Preset("Studio Clean",210,.12f,.22f,.18f,1.4f),Preset("Grand Mosque",720,.32f,.44f,.76f,4.2f),
+Preset("Analog Repeat",390,.42f,.50f,.24f,2f),Preset("Ping Pong",380,.30f,.46f,.30f,2.1f),
+Preset("Long Tail",800,.38f,.38f,.70f,4.5f),Preset("Clear Speech",180,.14f,.25f,.20f,1.5f),
+Preset("Warm Stage",340,.30f,.40f,.48f,2.8f),Preset("Mild Room",230,.18f,.28f,.25f,1.8f),
+Preset("Open Air",310,.24f,.32f,.16f,1.3f),Preset("Devotional Wide",560,.36f,.48f,.62f,3.5f),
+Preset("Custom Default",380,.35f,.40f,.30f,2.8f)
+)
 
-class MainActivity : ComponentActivity() {
-    private val engine = LiveDelayEngine()
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            var live by remember { mutableStateOf(false) }
-            var delay by remember { mutableFloatStateOf(380f) }
-            var feedback by remember { mutableFloatStateOf(32f) }
-            var level by remember { mutableFloatStateOf(35f) }
-            var mode by remember { mutableStateOf("800ms") }
-            var status by remember { mutableStateOf("MIC OFF • READY") }
-            val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-                if (ok) {
-                    live = engine.start(delay.toInt(), feedback / 100f, level / 100f)
-                    status = if (live) "LIVE • AUDIO ENGINE RUNNING" else "AUDIO START FAILED"
-                } else status = "MIC PERMISSION REQUIRED"
-            }
-            MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Bg, surface = Color(0xFF151D2D))) {
-                Surface(Modifier.fillMaxSize(), color = Bg) {
-                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("NAAT VOICE", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                                Text("LIVE DELAY PEDAL", color = Aqua, fontSize = 10.sp, letterSpacing = 3.sp)
-                            }
-                            Box(Modifier.size(11.dp).background(if (live) Aqua else Color.Gray, CircleShape))
-                            Spacer(Modifier.width(7.dp))
-                            Text(if (live) "ON AIR" else "STANDBY", color = if (live) Aqua else Color.LightGray, fontSize = 10.sp)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Column(
-                            Modifier.fillMaxWidth().weight(1f)
-                                .background(Brush.linearGradient(listOf(Color(0xFF1B2940), Color(0xFF111A29))), RoundedCornerShape(26.dp))
-                                .padding(14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("MAIN DELAY PEDAL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Dial("E.LEVEL", level, "%", Modifier.weight(1f)) { level = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
-                                Dial("FEEDBACK", feedback, "%", Modifier.weight(1f)) { feedback = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
-                                Dial("TIME", delay, "ms", Modifier.weight(1f), 50f, 3200f) { delay = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Text("DELAY MODE", color = Color(0xFF9EADC4), fontSize = 10.sp, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(7.dp))
-                            listOf("50ms", "200ms", "800ms", "3200ms", "MOD", "ANALOG", "HOLD").chunked(4).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    row.forEach { item ->
-                                        Button(
-                                            onClick = {
-                                                mode = item
-                                                delay = when (item) { "50ms" -> 50f; "200ms" -> 200f; "800ms" -> 800f; "3200ms" -> 3200f; else -> delay }
-                                                engine.update(delay.toInt(), feedback / 100f, level / 100f)
-                                            },
-                                            modifier = Modifier.weight(1f).height(36.dp),
-                                            contentPadding = PaddingValues(1.dp),
-                                            shape = RoundedCornerShape(9.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = if (mode == item) Aqua else Color(0xFF26364D), contentColor = if (mode == item) Bg else Color.White)
-                                        ) { Text(item, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-                                    }
-                                }
-                                Spacer(Modifier.height(5.dp))
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(status, color = if (live) Aqua else Color(0xFF9EADC4), fontSize = 9.sp, letterSpacing = 1.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = {
-                                    if (live) { engine.stop(); live = false; status = "MIC OFF • READY" }
-                                    else if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                        live = engine.start(delay.toInt(), feedback / 100f, level / 100f)
-                                        status = if (live) "LIVE • AUDIO ENGINE RUNNING" else "AUDIO START FAILED"
-                                    } else permission.launch(Manifest.permission.RECORD_AUDIO)
-                                },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (live) Color(0xFFB83C55) else Aqua, contentColor = if (live) Color.White else Bg)
-                            ) { Text(if (live) "STOP LIVE MIC" else "START LIVE MIC", fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("Headphones recommended. Speaker monitoring may cause acoustic feedback.", color = Color(0xFF7F8DA4), fontSize = 9.sp)
-                    }
-                }
-            }
-        }
+class MainActivity:ComponentActivity(){
+ private val engine=AudioEngine()
+ private var player:MediaPlayer?=null
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+ setContent {
+  var page by remember{mutableStateOf(Page.PEDAL)}
+  var p by remember{mutableStateOf(AudioParameters())}
+  var live by remember{mutableStateOf(false)}
+  var status by remember{mutableStateOf("READY • MIC OFF")}
+  var route by remember{mutableStateOf("SPEAKER")}
+  var selectedPreset by remember{mutableStateOf("Custom Default")}
+  var fileUri by remember{mutableStateOf<Uri?>(null)}
+  var fileName by remember{mutableStateOf("No audio selected")}
+  var fileStatus by remember{mutableStateOf("Choose an audio file")}
+  var playing by remember{mutableStateOf(false)}
+  var duration by remember{mutableIntStateOf(0)}
+  var position by remember{mutableIntStateOf(0)}
+  var volume by remember{mutableFloatStateOf(1f)}
+  var loop by remember{mutableStateOf(false)}
+  var theme by remember{mutableStateOf("Neon Dark")}
+  var locked by remember{mutableStateOf(false)}
+  var lastTap by remember{mutableLongStateOf(0L)}
+  var bpm by remember{mutableIntStateOf(0)}
+  val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
+   if(ok){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
+  }
+  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+   if(uri!=null){
+    try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Throwable){}
+    fileUri=uri;fileName=uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
+    fileStatus="Loading audio…";playing=false;player?.release();player=null
+    try{
+     val mp=MediaPlayer()
+     mp.setDataSource(this@MainActivity,uri)
+     mp.setOnPreparedListener{duration=it.duration.coerceAtLeast(0);fileStatus="Ready • "+(duration/1000)+" sec"}
+     mp.setOnCompletionListener{playing=false;position=0}
+     mp.setOnErrorListener{_,what,extra->playing=false;fileStatus="Playback error "+what+"/"+extra;true}
+     mp.prepareAsync();player=mp
+    }catch(t:Throwable){fileStatus=t.message?:"Unable to open audio"}
+   }
+  }
+  LaunchedEffect(p){engine.update(p)}
+  LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
+  DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
+  MaterialTheme(colorScheme=darkColorScheme(primary=NEON,background=BG,surface=PANEL)){
+   Column(Modifier.fillMaxSize().background(BG)){
+    Header(live,route){route=if(route=="SPEAKER")"BLUETOOTH" else "SPEAKER";routeOutput(route=="BLUETOOTH")}
+    when(page){
+     Page.PEDAL->Pedal(p,locked,bpm,{p=it},{m->
+      val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
+      p=p.copy(mode=m,delayMs=d)
+     },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000)bpm=(60000L/(now-lastTap)).toInt().coerceIn(30,300);lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
+     Page.LIVE->Live(live,status,p,{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
+     Page.FX->Fx(p,theme,{p=it},{theme=it})
+     Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,mode=DelayMode.STANDARD);page=Page.PEDAL}
+     Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
+      try{val mp=player;if(mp!=null){if(playing){mp.pause();playing=false}else{mp.start();playing=true;fileStatus="Playing selected file"}}else fileStatus="Select an audio file first"}catch(t:Throwable){fileStatus=t.message?:"Playback failed"}
+     },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}},{try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0})
     }
-    override fun onDestroy() { engine.stop(); super.onDestroy() }
+    Nav(page){page=it}
+   }
+  }
+ }
+ }
+ private fun routeOutput(bt:Boolean){val am=getSystemService(AUDIO_SERVICE) as AudioManager;try{
+  if(android.os.Build.VERSION.SDK_INT>=31){val d=if(bt)am.availableCommunicationDevices.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP||it.type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET||it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO}else am.availableCommunicationDevices.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER};if(d!=null)am.setCommunicationDevice(d)}
+  else{@Suppress("DEPRECATION") am.isSpeakerphoneOn=!bt}
+ }catch(_:Throwable){}}
+ override fun onDestroy(){engine.stop();player?.release();super.onDestroy()}
 }
 
-@Composable
-private fun Dial(label: String, value: Float, unit: String, modifier: Modifier = Modifier,
-                 min: Float = 0f, max: Float = 100f, change: (Float) -> Unit) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(70.dp).background(Brush.linearGradient(listOf(Color(0xFF3B526E), Color(0xFF0A111D))), CircleShape)
-            .padding(5.dp).background(Color(0xFF101A29), CircleShape), contentAlignment = Alignment.Center) {
-            Text(value.toInt().toString(), color = Aqua, fontSize = 18.sp, fontWeight = FontWeight.Black)
-        }
-        Text(unit, color = Color(0xFF9EADC4), fontSize = 9.sp)
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Slider(value = value.coerceIn(min, max), onValueChange = change, valueRange = min..max,
-            colors = SliderDefaults.colors(thumbColor = Aqua, activeTrackColor = Aqua, inactiveTrackColor = Color(0xFF34445A)))
-    }
+@Composable private fun Header(live:Boolean,route:String,onRoute:()->Unit){
+ Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+  Column(Modifier.weight(1f)){Text("NAAT VOICE",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("DIGITAL DELAY • VOCAL PROCESSOR",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
+  Box(Modifier.size(9.dp).background(if(live)NEON else MUTED,CircleShape));Spacer(Modifier.width(5.dp));Text(if(live)"LIVE" else "OFF",color=if(live)NEON else MUTED,fontSize=10.sp)
+  Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
+ }
 }
+@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,change:(AudioParameters)->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
+ Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  Panel(Modifier.fillMaxWidth().weight(1f)){
+   Column(Modifier.fillMaxSize().padding(13.dp),horizontalAlignment=Alignment.CenterHorizontally){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("MAIN DELAY PEDAL",color=Color.White,fontWeight=FontWeight.Black,fontSize=13.sp,modifier=Modifier.weight(1f));Text(if(p.bypass)"BYPASS" else "FX ON",color=if(p.bypass)MUTED else NEON,fontSize=9.sp)}
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
+     Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
+     Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("DELAY MODE",color=MUTED,fontSize=10.sp);Text("TAP TEMPO • "+if(bpm>0)"$bpm BPM" else "TAP",color=NEON,fontSize=9.sp,modifier=Modifier.clickable{tap()}.padding(4.dp))}
+    val modes=listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200,DelayMode.MODULATE,DelayMode.ANALOG,DelayMode.HOLD)
+    modes.chunked(4).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";DelayMode.MS3200->"3200ms";DelayMode.MODULATE->"MOD";DelayMode.ANALOG->"ANALOG";else->"HOLD"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}};Spacer(Modifier.height(5.dp))}
+    Spacer(Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Action(if(locked)"UNLOCK" else "LOCK",Modifier.weight(1f),lock);Action(if(p.bypass)"FX ON" else "BYPASS",Modifier.weight(1f),bypass)}
+   }
+  }
+  Spacer(Modifier.height(7.dp));Text("STEREO DELAY • HALL REVERB • VOCAL FX",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)
+ }
+}
+@Composable private fun Live(live:Boolean,status:String,p:AudioParameters,start:()->Unit,change:(AudioParameters)->Unit){
+ Column(Modifier.fillMaxWidth().weight(1f).padding(13.dp)){Panel(Modifier.fillMaxSize()){
+  Column(Modifier.fillMaxSize().padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally){
+   Text("LIVE MICROPHONE",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Black)
+   Spacer(Modifier.height(12.dp));Box(Modifier.size(94.dp).background(if(live)Color(0xFF123C3B) else Color(0xFF202C3C),CircleShape),contentAlignment=Alignment.Center){Text(if(live)"MIC ON" else "MIC OFF",color=if(live)NEON else MUTED,fontWeight=FontWeight.Black)}
+   Text(status,color=if(live)NEON else MUTED,fontSize=10.sp);Spacer(Modifier.height(10.dp))
+   Button(onClick=start,modifier=Modifier.fillMaxWidth().height(48.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else NEON,contentColor=if(live)Color.White else BG)){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontWeight=FontWeight.Black)}
+   Spacer(Modifier.height(12.dp))
+   Setting("MASTER GAIN",p.masterGain,0f,1.5f,"%.2fx".format(p.masterGain)){change(p.copy(masterGain=it))}
+   Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
+   Setting("REVERB DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
+   Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
+   Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
+   Text("AEC and Noise Suppressor activate when supported by the phone. Headphones reduce speaker feedback.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
+  }
+ }}
+}
+@Composable private fun Fx(p:AudioParameters,theme:String,change:(AudioParameters)->Unit,setTheme:(String)->Unit){
+ Column(Modifier.fillMaxWidth().weight(1f).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(12.dp)){
+   Text("5-BAND GRAPHIC EQ",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp);Text("Gain −12 dB to +12 dB",color=MUTED,fontSize=9.sp)
+   val names=listOf("80 Hz","250 Hz","1 kHz","4 kHz","10 kHz")
+   Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp)){names.forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f".format(p.eq[i]),color=NEON,fontSize=10.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=8.sp)}}}
+   Divider(color=Color(0xFF2C3B4E));Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
+   Setting("ROOM SIZE",p.reverbSize,0f,1f,"%.0f%%".format(p.reverbSize*100)){change(p.copy(reverbSize=it))}
+   Setting("DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
+   Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))};Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))
+   }
+  }}
+  Panel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("THEME",color=MUTED,fontSize=9.sp);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Neon Dark","Titanium","Blue Glass","Light").forEach{Mode(it,theme==it,Modifier.weight(1f),true){setTheme(it)}}}}}
+ }
+}
+@Composable private fun PresetPage(selected:String,apply:(Preset)->Unit){
+ Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=13.dp)){Text("PRESET RACK",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Text("Choose a ready-made sound setup.",color=MUTED,fontSize=9.sp);Spacer(Modifier.height(7.dp))
+ LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){items(presets){pr->Row(Modifier.fillMaxWidth().background(if(selected==pr.name)Color(0xFF14343B) else PANEL,RoundedCornerShape(11.dp)).clickable{apply(pr)}.padding(11.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp);Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)};Text("APPLY",color=NEON,fontSize=9.sp)}}}
+ }
+}
+@Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,stop:()->Unit){
+ Column(Modifier.fillMaxWidth().weight(1f).padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
+ Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
+ Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
+ Button(onClick=pick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263A52))){Text("CHOOSE AUDIO FILE",color=Color.White)}
+ Slider(value=position.toFloat().coerceIn(0f,duration.coerceAtLeast(1).toFloat()),onValueChange={seek(it.toInt())},valueRange=0f..duration.coerceAtLeast(1).toFloat())
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clock(position),color=MUTED,fontSize=9.sp);Text(clock(duration),color=MUTED,fontSize=9.sp)}
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Button(onClick=play,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(playing)"PAUSE" else "PLAY")};OutlinedButton(onClick=stop,modifier=Modifier.weight(1f)){Text("STOP",color=Color.White)}}
+ Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume)
+ Text("MP3 / WAV / M4A file selection and playback are supported by Android media codecs.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
+ }}}
+}
+@Composable private fun Nav(page:Page,select:(Page)->Unit){Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(5.dp)){Page.values().forEach{p->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(8.dp)).clickable{select(p)}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(p.name,color=if(page==p)NEON else MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold)}}}}
+@Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B2A3F),PANEL,Color(0xFF101827))),RoundedCornerShape(18.dp)),content=content)}
+@Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xFF526B87),Color(0xFF0B1420))),CircleShape).padding(5.dp).background(Color(0xFF0C1725),CircleShape),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(value.toInt().toString(),color=NEON,fontSize=17.sp,fontWeight=FontWeight.Black);Text(unit,color=MUTED,fontSize=8.sp)}};Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold);Slider(value=value.coerceIn(min,max),onValueChange=onValue,valueRange=min..max,enabled=!disabled)}}
+@Composable private fun Mode(label:String,selected:Boolean,modifier:Modifier,enabled:Boolean,onClick:()->Unit){Box(modifier.height(32.dp).background(if(selected)NEON else Color(0xFF25364C),RoundedCornerShape(8.dp)).clickable(enabled=enabled,onClick=onClick),contentAlignment=Alignment.Center){Text(label,color=if(selected)BG else Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}
+@Composable private fun Action(label:String,modifier:Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.height(36.dp),contentPadding=PaddingValues(3.dp)){Text(label,color=NEON,fontSize=9.sp)}}
+@Composable private fun Setting(label:String,value:Float,min:Float,max:Float,display:String,onValue:(Float)->Unit){Column(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(display,color=NEON,fontSize=9.sp)};Slider(value=value.coerceIn(min,max),onValueChange=onValue,valueRange=min..max)}}
+@Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,color=Color.White,fontSize=10.sp,modifier=Modifier.weight(1f));Switch(checked=checked,onCheckedChange=onChange)}}
+private fun clock(ms:Int)="%d:%02d".format((ms.coerceAtLeast(0)/1000)/60,(ms.coerceAtLeast(0)/1000)%60)
