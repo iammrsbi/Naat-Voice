@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -132,7 +133,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,change:(AudioParameters)->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
- Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
+ Column(Modifier.fillMaxWidth().padding(horizontal=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
   Panel(Modifier.fillMaxWidth().weight(1f)){
    Column(Modifier.fillMaxSize().padding(13.dp),horizontalAlignment=Alignment.CenterHorizontally){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("MAIN DELAY PEDAL",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Black,fontSize=13.sp,modifier=Modifier.weight(1f));Text(if(p.bypass)"BYPASS" else "FX ON",color=if(p.bypass)MUTED else NEON,fontSize=9.sp)}
@@ -154,7 +155,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Live(live:Boolean,status:String,p:AudioParameters,start:()->Unit,change:(AudioParameters)->Unit){
- Column(Modifier.fillMaxWidth().weight(1f).padding(13.dp)){Panel(Modifier.fillMaxSize()){
+ Column(Modifier.fillMaxWidth().padding(13.dp)){Panel(Modifier.fillMaxSize()){
   Column(Modifier.fillMaxSize().padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally){
    Text("LIVE MICROPHONE",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Black)
    Spacer(Modifier.height(12.dp));Box(Modifier.size(94.dp).background(if(live)Color(0xFF123C3B) else Color(0xFF202C3C),CircleShape),contentAlignment=Alignment.Center){Text(if(live)"MIC ON" else "MIC OFF",color=if(live)NEON else MUTED,fontWeight=FontWeight.Black)}
@@ -171,7 +172,7 @@ class MainActivity:ComponentActivity(){
  }}
 }
 @Composable private fun Fx(p:AudioParameters,theme:String,change:(AudioParameters)->Unit,setTheme:(String)->Unit){
- Column(Modifier.fillMaxWidth().weight(1f).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(12.dp)){
    Text("5-BAND GRAPHIC EQ",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp);Text("Gain −12 dB to +12 dB",color=MUTED,fontSize=9.sp)
    val names=listOf("80 Hz","250 Hz","1 kHz","4 kHz","10 kHz")
@@ -186,7 +187,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun PresetPage(selected:String,apply:(Preset)->Unit){
- Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=13.dp)){Text("PRESET RACK",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Text("Choose a ready-made sound setup.",color=MUTED,fontSize=9.sp);Spacer(Modifier.height(7.dp))
+ Column(Modifier.fillMaxWidth().padding(horizontal=13.dp)){Text("PRESET RACK",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Text("Choose a ready-made sound setup.",color=MUTED,fontSize=9.sp);Spacer(Modifier.height(7.dp))
  LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){items(presets){pr->Row(Modifier.fillMaxWidth().background(if(selected==pr.name)Color(0xFF14343B) else PANEL,RoundedCornerShape(11.dp)).clickable{apply(pr)}.padding(11.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp);Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)};Text("APPLY",color=NEON,fontSize=9.sp)}}}
  }
 }
