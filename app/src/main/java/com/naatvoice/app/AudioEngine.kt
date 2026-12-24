@@ -83,8 +83,8 @@ internal class DspProcessor(private val rate:Int){
   val delay=when(p.mode){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs.coerceIn(1,3200)}
   val wobble=if(p.mode==DelayMode.MODULATE)(sin(lfo*.012)*12.0).toInt() else 0;lfo++
   val samples=((delay+wobble)*rate/1000).coerceIn(1,left.size-1);val read=(pos-samples+left.size)%left.size
-  val dl=left[read];val dr=right[read]
-  if(p.mode==DelayMode.HOLD){if(!holding){held=(dl+dr)*.5f;holding=true};left[pos]=held;right[pos]=held}
+  var dl=left[read];var dr=right[read]
+  if(p.mode==DelayMode.HOLD){if(!holding){holdStart=read;holdLength=samples;holdPosition=0;holding=true};val holdIndex=(holdStart+holdPosition)%left.size;dl=left[holdIndex];dr=right[holdIndex];holdPosition=(holdPosition+1)%holdLength}
   else{holding=false;val fb=p.feedback.coerceIn(0f,.88f);if(p.mode==DelayMode.STANDARD||p.mode==DelayMode.ANALOG){left[pos]=dry+dl*fb;right[pos]=dry+dr*fb}else{left[pos]=dry+dr*fb;right[pos]=dry+dl*fb}}
   val wetL=if(p.mode==DelayMode.ANALOG)dl*.92f else dl;val wetR=if(p.mode==DelayMode.ANALOG)dr*.92f else dr
   val size=p.reverbSize.coerceIn(0f,1f);val revTapL=(revL.size*(.30f+.70f*size)).toInt().coerceIn(1,revL.size-1);val revTapR=(revR.size*(.30f+.70f*size)).toInt().coerceIn(1,revR.size-1);val rl=revL[(revPosL-revTapL+revL.size)%revL.size];val rr=revR[(revPosR-revTapR+revR.size)%revR.size];val decay=(.48f+p.reverbDecay/10f).coerceIn(.48f,.82f)
