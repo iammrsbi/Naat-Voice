@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Dial("E.LEVEL", level, "%", Modifier.weight(1f)) { level = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
                                 Dial("FEEDBACK", feedback, "%", Modifier.weight(1f)) { feedback = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
-                                Dial("TIME", delay, "ms", Modifier.weight(1f), 50f, 1600f) { delay = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
+                                Dial("TIME", delay, "ms", Modifier.weight(1f), 50f, 3200f) { delay = it; engine.update(delay.toInt(), feedback / 100f, level / 100f) }
                             }
                             Spacer(Modifier.height(14.dp))
                             Text("DELAY MODE", color = Color(0xFF9EADC4), fontSize = 10.sp, letterSpacing = 2.sp)
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                                         Button(
                                             onClick = {
                                                 mode = item
-                                                delay = when (item) { "50ms" -> 50f; "200ms" -> 200f; "800ms" -> 800f; "3200ms" -> 1600f; else -> delay }
+                                                delay = when (item) { "50ms" -> 50f; "200ms" -> 200f; "800ms" -> 800f; "3200ms" -> 3200f; else -> delay }
                                                 engine.update(delay.toInt(), feedback / 100f, level / 100f)
                                             },
                                             modifier = Modifier.weight(1f).height(36.dp),
