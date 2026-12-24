@@ -1,0 +1,174 @@
+package com.naatvoice.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+object WavExporter {
+    private val worker = Executors.newSingleThreadExecutor()
+
+    fun export(context: Context, uri: Uri, params: AudioParameters, callback: (String) -> Unit) {
+        worker.execute {
+            var extractor: MediaExtractor? = null
+            var decoder: MediaCodec? = null
+            var resultMessage = "WAV export failed"
+            val temp = File(context.cacheDir, "naatvoice_processed.wav")
+            try {
+                extractor = MediaExtractor()
+                extractor.setDataSource(context, uri, null)
+                var audioTrack = -1
+                var format: MediaFormat? = null
+                for (i in 0 until extractor.trackCount) {
+                    val f = extractor.getTrackFormat(i)
+                    val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+                    if (mime.startsWith("audio/")) { audioTrack = i; format = f; break }
+                }
+                require(audioTrack >= 0 && format != null) { "No audio track found" }
+                extractor.selectTrack(audioTrack)
+                val mime = format!!.getString(MediaFormat.KEY_MIME)!!
+                decoder = MediaCodec.createDecoderByType(mime)
+                decoder.configure(format, null, null, 0)
+                decoder.start()
+                val info = MediaCodec.BufferInfo()
+                var inputDone = false
+                var outputDone = false
+                var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                var pcmEncoding = AudioFormatEncoding.PCM_16
+                var dsp: DspProcessor? = null
+                var output = BufferedOutputStream(FileOutputStream(temp))
+                output.write(ByteArray(44))
+                var dataBytes = 0L
+                while (!outputDone) {
+                    if (!inputDone) {
+                        val inIndex = decoder.dequeueInputBuffer(10000)
+                        if (inIndex >= 0) {
+                            val inBuffer = decoder.getInputBuffer(inIndex)!!
+                            inBuffer.clear()
+                            val size = extractor.readSampleData(inBuffer, 0)
+                            if (size < 0) {
+                                decoder.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                decoder.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                    when (val outIndex = decoder.dequeueOutputBuffer(info, 10000)) {
+                        MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val outFormat = decoder.outputFormat
+                            sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            pcmEncoding = if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                                outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4) AudioFormatEncoding.FLOAT else AudioFormatEncoding.PCM_16
+                            dsp = DspProcessor(sampleRate)
+                        }
+                        MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                        else -> if (outIndex >= 0) {
+                            val buffer = decoder.getOutputBuffer(outIndex)
+                            if (buffer != null && info.size > 0) {
+                                val data = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+                                data.position(info.offset)
+                                data.limit(info.offset + info.size)
+                                val processor = dsp ?: DspProcessor(sampleRate).also { dsp = it }
+                                val frameBytes = channels * if (pcmEncoding == AudioFormatEncoding.FLOAT) 4 else 2
+                                val frames = info.size / frameBytes
+                                val bytes = ByteArray(frames * 4)
+                                var outPos = 0
+                                repeat(frames) {
+                                    var mono = 0f
+                                    repeat(channels) {
+                                        mono += if (pcmEncoding == AudioFormatEncoding.FLOAT) data.float
+                                        else data.short / 32768f
+                                    }
+                                    mono /= channels.coerceAtLeast(1)
+                                    val pair = processor.process(mono, params)
+                                    val l = (pair.first.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                                    val r = (pair.second.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                                    bytes[outPos++] = l.toByte(); bytes[outPos++] = (l.toInt() shr 8).toByte()
+                                    bytes[outPos++] = r.toByte(); bytes[outPos++] = (r.toInt() shr 8).toByte()
+                                }
+                                output.write(bytes)
+                                dataBytes += bytes.size
+                            }
+                            outputDone = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                            decoder.releaseOutputBuffer(outIndex, false)
+                        }
+                    }
+                }
+                output.flush()
+                output.close()
+                writeHeader(temp, dataBytes, sampleRate, 2)
+                val displayName = "NaatVoice-Processed-" + System.currentTimeMillis() + ".wav"
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                        put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val destination = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("Could not create WAV in Downloads")
+                    context.contentResolver.openOutputStream(destination)?.use { sink -> temp.inputStream().use { it.copyTo(sink) } }
+                        ?: error("Could not write WAV file")
+                    resultMessage = "Export complete: Downloads/$displayName"
+                } else {
+                    val directory = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
+                    val destination = File(directory, displayName)
+                    temp.copyTo(destination, overwrite = true)
+                    resultMessage = "Export complete: " + destination.absolutePath
+                }
+            } catch (t: Throwable) {
+                resultMessage = "WAV export failed: " + (t.message ?: t.javaClass.simpleName)
+            } finally {
+                try { decoder?.stop() } catch (_: Throwable) {}
+                try { decoder?.release() } catch (_: Throwable) {}
+                try { extractor?.release() } catch (_: Throwable) {}
+            }
+            Handler(Looper.getMainLooper()).post { callback(resultMessage) }
+        }
+    }
+
+    private fun writeHeader(file: File, dataSize: Long, sampleRate: Int, channels: Int) {
+        val byteRate = sampleRate * channels * 2
+        val blockAlign = channels * 2
+        RandomAccessFile(file, "rw").use { out ->
+            out.seek(0)
+            out.writeBytes("RIFF")
+            out.writeIntLE((36 + dataSize).toInt())
+            out.writeBytes("WAVE")
+            out.writeBytes("fmt ")
+            out.writeIntLE(16)
+            out.writeShortLE(1)
+            out.writeShortLE(channels)
+            out.writeIntLE(sampleRate)
+            out.writeIntLE(byteRate)
+            out.writeShortLE(blockAlign)
+            out.writeShortLE(16)
+            out.writeBytes("data")
+            out.writeIntLE(dataSize.toInt())
+        }
+    }
+
+    private fun RandomAccessFile.writeIntLE(v: Int) {
+        write(v and 255); write((v shr 8) and 255); write((v shr 16) and 255); write((v shr 24) and 255)
+    }
+    private fun RandomAccessFile.writeShortLE(v: Int) { write(v and 255); write((v shr 8) and 255) }
+    private enum class AudioFormatEncoding { PCM_16, FLOAT }
+}
