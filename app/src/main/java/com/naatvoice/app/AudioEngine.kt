@@ -85,7 +85,7 @@ internal class DspProcessor(private val rate:Int){
   val samples=((delay+wobble)*rate/1000).coerceIn(1,left.size-1);val read=(pos-samples+left.size)%left.size
   var dl=left[read];var dr=right[read]
   if(p.mode==DelayMode.HOLD){if(!holding){holdStart=read;holdLength=samples;holdPosition=0;holding=true};val holdIndex=(holdStart+holdPosition)%left.size;dl=left[holdIndex];dr=right[holdIndex];holdPosition=(holdPosition+1)%holdLength}
-  else{holding=false;val fb=p.feedback.coerceIn(0f,.88f);if(!p.pingPong&&p.mode!=DelayMode.MODULATE){left[pos]=dry+dl*fb;right[pos]=dry+dr*fb}else{left[pos]=dry+dr*fb;right[pos]=dry+dl*fb}}
+  else{holding=false;val fb=p.feedback.coerceIn(0f,.88f);if(!p.pingPong){left[pos]=dry+dl*fb;right[pos]=dry+dr*fb}else{left[pos]=dry+dr*fb;right[pos]=dry+dl*fb}}
   val wetL=if(p.mode==DelayMode.ANALOG)dl*.92f else dl;val wetR=if(p.mode==DelayMode.ANALOG)dr*.92f else dr
   val size=p.reverbSize.coerceIn(0f,1f);val revTapL=(revL.size*(.30f+.70f*size)).toInt().coerceIn(1,revL.size-1);val revTapR=(revR.size*(.30f+.70f*size)).toInt().coerceIn(1,revR.size-1);val rl=revL[(revPosL-revTapL+revL.size)%revL.size];val rr=revR[(revPosR-revTapR+revR.size)%revR.size];val decay=(.48f+p.reverbDecay/10f).coerceIn(.48f,.82f)
   val reverbInput=if(p.mode==DelayMode.HOLD)0f else dry;revL[revPosL]=(reverbInput+rr*decay).coerceIn(-1f,1f);revR[revPosR]=(reverbInput+rl*decay).coerceIn(-1f,1f)
