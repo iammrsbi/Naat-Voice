@@ -95,8 +95,8 @@ class MainActivity:ComponentActivity(){
   LaunchedEffect(p){engine.update(p)}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
-  MaterialTheme(colorScheme=darkColorScheme(primary=NEON,background=BG,surface=PANEL)){
-   Column(Modifier.fillMaxSize().background(BG)){
+  MaterialTheme(colorScheme=if(theme=="Light") lightColorScheme(primary=Color(0xFF007F79),background=Color(0xFFF1F5F8),surface=Color.White,onSurface=Color(0xFF142333),onBackground=Color(0xFF142333)) else darkColorScheme(primary=NEON,background=BG,surface=PANEL,onSurface=Color.White,onBackground=Color.White)){
+   Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route){route=if(route=="SPEAKER")"BLUETOOTH" else "SPEAKER";routeOutput(route=="BLUETOOTH")}
     when(page){
      Page.PEDAL->Pedal(p,locked,bpm,{p=it},{m->
@@ -133,7 +133,7 @@ class MainActivity:ComponentActivity(){
  Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
   Panel(Modifier.fillMaxWidth().weight(1f)){
    Column(Modifier.fillMaxSize().padding(13.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("MAIN DELAY PEDAL",color=Color.White,fontWeight=FontWeight.Black,fontSize=13.sp,modifier=Modifier.weight(1f));Text(if(p.bypass)"BYPASS" else "FX ON",color=if(p.bypass)MUTED else NEON,fontSize=9.sp)}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("MAIN DELAY PEDAL",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Black,fontSize=13.sp,modifier=Modifier.weight(1f));Text(if(p.bypass)"BYPASS" else "FX ON",color=if(p.bypass)MUTED else NEON,fontSize=9.sp)}
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
      Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
