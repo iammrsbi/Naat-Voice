@@ -1,0 +1,1 @@
+Android debug build requested. GitHub Actions is configured to build the development branch and publish the debug APK as an artifact.
