@@ -124,7 +124,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun Header(live:Boolean,route:String,onRoute:()->Unit){
  Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-  Column(Modifier.weight(1f)){Text("NAAT VOICE",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("DIGITAL DELAY • VOCAL PROCESSOR",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
+  Column(Modifier.weight(1f)){Text("NAAT VOICE",color=MaterialTheme.colorScheme.onSurface,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("DIGITAL DELAY • VOCAL PROCESSOR",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
   Box(Modifier.size(9.dp).background(if(live)NEON else MUTED,CircleShape));Spacer(Modifier.width(5.dp));Text(if(live)"LIVE" else "OFF",color=if(live)NEON else MUTED,fontSize=10.sp)
   Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
  }
@@ -201,7 +201,7 @@ class MainActivity:ComponentActivity(){
  }}}
 }
 @Composable private fun Nav(page:Page,select:(Page)->Unit){Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(5.dp)){Page.values().forEach{p->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(8.dp)).clickable{select(p)}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(p.name,color=if(page==p)NEON else MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold)}}}}
-@Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B2A3F),PANEL,Color(0xFF101827))),RoundedCornerShape(18.dp)),content=content)}
+@Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
 @Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xFF526B87),Color(0xFF0B1420))),CircleShape).padding(5.dp).background(Color(0xFF0C1725),CircleShape),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(value.toInt().toString(),color=NEON,fontSize=17.sp,fontWeight=FontWeight.Black);Text(unit,color=MUTED,fontSize=8.sp)}};Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold);Slider(value=value.coerceIn(min,max),onValueChange=onValue,valueRange=min..max,enabled=!disabled)}}
 @Composable private fun Mode(label:String,selected:Boolean,modifier:Modifier,enabled:Boolean,onClick:()->Unit){Box(modifier.height(32.dp).background(if(selected)NEON else Color(0xFF25364C),RoundedCornerShape(8.dp)).clickable(enabled=enabled,onClick=onClick),contentAlignment=Alignment.Center){Text(label,color=if(selected)BG else Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}
 @Composable private fun Action(label:String,modifier:Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.height(36.dp),contentPadding=PaddingValues(3.dp)){Text(label,color=NEON,fontSize=9.sp)}}
