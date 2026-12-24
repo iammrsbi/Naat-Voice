@@ -1,8 +1,11 @@
 name: Android Debug APK
 on:
   push:
-    branches: ['**']
+    branches: [development]
   workflow_dispatch:
+concurrency:
+  group: naatvoice-debug-build
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
