@@ -95,8 +95,8 @@ object WavExporter {
                                 repeat(frames) {
                                     var mono = 0f
                                     repeat(channels) {
-                                        mono += if (pcmEncoding == AudioFormatEncoding.FLOAT) data.float
-                                        else data.short / 32768f
+                                        mono += if (pcmEncoding == AudioFormatEncoding.FLOAT) data.getFloat()
+                                        else data.getShort() / 32768f
                                     }
                                     mono /= channels.coerceAtLeast(1)
                                     val pair = processor.process(mono, params)
