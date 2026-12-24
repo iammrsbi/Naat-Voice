@@ -77,8 +77,7 @@ object WavExporter {
                             val outFormat = decoder.outputFormat
                             sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                            pcmEncoding = if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                                outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4) AudioFormatEncoding.FLOAT else AudioFormatEncoding.PCM_16
+                            pcmEncoding = try { if (outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4) AudioFormatEncoding.FLOAT else AudioFormatEncoding.PCM_16 } catch (_: Throwable) { AudioFormatEncoding.PCM_16 }
                             dsp = DspProcessor(sampleRate)
                         }
                         MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
