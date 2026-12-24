@@ -77,6 +77,7 @@ class MainActivity:ComponentActivity(){
   val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
    if(ok){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
   }
+  val btPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok){route="BLUETOOTH";routeOutput(true)}else status="Bluetooth permission denied"}
   val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
    if(uri!=null){
     try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Throwable){}
@@ -97,7 +98,7 @@ class MainActivity:ComponentActivity(){
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
   MaterialTheme(colorScheme=if(theme=="Light") lightColorScheme(primary=Color(0xFF007F79),background=Color(0xFFF1F5F8),surface=Color.White,onSurface=Color(0xFF142333),onBackground=Color(0xFF142333)) else darkColorScheme(primary=NEON,background=BG,surface=PANEL,onSurface=Color.White,onBackground=Color.White)){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
-    Header(live,route){route=if(route=="SPEAKER")"BLUETOOTH" else "SPEAKER";routeOutput(route=="BLUETOOTH")}
+    Header(live,route){val wantsBt=route=="SPEAKER";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BLUETOOTH" else "SPEAKER";routeOutput(wantsBt)}}
     when(page){
      Page.PEDAL->Pedal(p,locked,bpm,{p=it},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
