@@ -52,7 +52,7 @@ class LiveDelayEngine {
             if (NoiseSuppressor.isAvailable()) ns = NoiseSuppressor.create(input.audioSessionId)
             if (AutomaticGainControl.isAvailable()) agc = AutomaticGainControl.create(input.audioSessionId)
             aec?.enabled = true; ns?.enabled = true; agc?.enabled = false
-            val ring = FloatArray(rate * 2)
+            val ring = FloatArray(rate * 4)
             var write = 0
             val ins = ShortArray(512)
             val outs = ShortArray(512)
