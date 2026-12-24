@@ -1,0 +1,1 @@
+The Android build workflow has been corrected to install only the required SDK packages. This commit triggers the next build attempt.
