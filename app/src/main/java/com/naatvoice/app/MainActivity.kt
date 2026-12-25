@@ -61,6 +61,9 @@ class MainActivity:ComponentActivity(){
   var page by remember{mutableStateOf(Page.PEDAL)}
   var p by remember{mutableStateOf(AudioParameters())}
   var live by remember{mutableStateOf(false)}
+  var inputMeter by remember{mutableFloatStateOf(0f)}
+  var checkMeter by remember{mutableFloatStateOf(0f)}
+  var outputMeter by remember{mutableFloatStateOf(0f)}
   var status by remember{mutableStateOf("READY • MIC OFF")}
   var route by remember{mutableStateOf("Mobile Speaker")}
   var selectedPreset by remember{mutableStateOf("Custom Default")}
@@ -96,13 +99,14 @@ class MainActivity:ComponentActivity(){
    }
   }
   LaunchedEffect(p){engine.update(p)}
+  LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
   MaterialTheme(colorScheme=if(theme=="Classic Cream" || theme=="Ivory Silver") lightColorScheme(primary=Color(0xFF9A742F),background=if(theme=="Classic Cream") Color(0xFFF2E8D5) else Color(0xFFE8EDF0),surface=Color.White,onSurface=Color(0xFF24211B),onBackground=Color(0xFF24211B)) else darkColorScheme(primary=NEON,background=if(theme=="Emerald Gold") Color(0xFF071A16) else BG,surface=if(theme=="Emerald Gold") Color(0xFF122A23) else PANEL,onSurface=Color.White,onBackground=Color.White)){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
-     Page.PEDAL->Pedal(p,locked,bpm,live,{p=it},{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
+     Page.PEDAL->Pedal(p,locked,bpm,live,inputMeter,checkMeter,outputMeter,{p=it},{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
@@ -154,6 +158,7 @@ class MainActivity:ComponentActivity(){
  override fun onDestroy(){engine.stop();player?.release();super.onDestroy()}
 }
 
+@Composable private fun Meter(label:String,level:Float,modifier:Modifier){Column(modifier){Text(label,color=Color(0xFFE7B94D),fontSize=8.sp,fontWeight=FontWeight.Bold);LinearProgressIndicator(progress={level.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(6.dp),color=if(level>.88f)Color(0xFFFF5252) else Color(0xFF37D6A5),trackColor=Color(0xFF26364B));Text("%d%%".format((level.coerceIn(0f,1f)*100).toInt()),color=Color(0xFFB7C6D9),fontSize=7.sp)}}
 @Composable private fun Header(live:Boolean,route:String,onRoute:()->Unit){
  Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
   Column(Modifier.weight(1f)){Text("DIGITAL DELAY MAX",color=MaterialTheme.colorScheme.onSurface,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp);Text("MALEK IDRISH • DIGITAL DELAY PEDAL",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
@@ -161,12 +166,13 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
  }
 }
-@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
+@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
  Column(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
   Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF080A0D),RoundedCornerShape(18.dp)).padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally){
    Text("PROFESSIONAL DIGITAL DELAY PEDAL",color=Color(0xFFC8A45B),fontSize=8.sp,letterSpacing=1.5.sp)
    Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(34.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=10.sp,fontWeight=FontWeight.Black)}
    Text("DIGITAL DELAY MAX",color=Color(0xFFE7B94D),fontSize=17.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("CHECK",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
    Spacer(Modifier.height(9.dp))
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
