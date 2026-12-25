@@ -192,7 +192,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit){
- Column(Modifier.fillMaxWidth().weight(1f).padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
+ Column(Modifier.fillMaxWidth().padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
  Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
  Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
  Button(onClick=pick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263A52))){Text("CHOOSE AUDIO FILE",color=Color.White)}
