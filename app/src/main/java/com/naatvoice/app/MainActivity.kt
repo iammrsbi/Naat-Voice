@@ -72,7 +72,7 @@ class MainActivity:ComponentActivity(){
   var position by remember{mutableIntStateOf(0)}
   var volume by remember{mutableFloatStateOf(1f)}
   var loop by remember{mutableStateOf(false)}
-  var theme by remember{mutableStateOf("Neon Dark")}
+  var theme by remember{mutableStateOf("Midnight Black")}
   var locked by remember{mutableStateOf(false)}
   var lastTap by remember{mutableLongStateOf(0L)}
   var bpm by remember{mutableIntStateOf(0)}
