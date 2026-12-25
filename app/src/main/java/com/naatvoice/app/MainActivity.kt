@@ -185,6 +185,7 @@ class MainActivity:ComponentActivity(){
    val modes=listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200,DelayMode.MODULATE,DelayMode.ANALOG,DelayMode.HOLD)
    modes.chunked(4).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";DelayMode.MS3200->"3200ms";DelayMode.MODULATE->"MOD";DelayMode.ANALOG->"ANALOG";else->"HOLD"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}};Spacer(Modifier.height(4.dp))}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Action(if(locked)"UNLOCK" else "LOCK",Modifier.weight(1f),lock);Action(if(p.bypass)"FX ON" else "BYPASS",Modifier.weight(1f),bypass)}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Mode(if(p.pingPong)"PING-PONG ON" else "PING-PONG OFF",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"FX BYPASSED" else "FX ACTIVE",!p.bypass,Modifier.weight(1f),true){bypass()}}
   }
   Spacer(Modifier.height(7.dp))
   Column(Modifier.fillMaxWidth().background(Color(0xFFF1E8D7),RoundedCornerShape(16.dp)).padding(10.dp)){
@@ -197,6 +198,9 @@ class MainActivity:ComponentActivity(){
    Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
    Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
    Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
+   Toggle("PING-PONG STEREO",p.pingPong){change(p.copy(pingPong=it))}
+   Setting("REVERB SIZE",p.reverbSize,0f,1f,"%.0f%%".format(p.reverbSize*100)){change(p.copy(reverbSize=it))}
+   Setting("REVERB DECAY",p.reverbDecay,.5f,8f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
    Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=Color(0xFF253D61),fontSize=8.sp,modifier=Modifier.align(Alignment.End).clickable{tap()}.padding(top=5.dp))
   }
  }
