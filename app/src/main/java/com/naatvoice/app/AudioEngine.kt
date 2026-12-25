@@ -64,6 +64,13 @@ class AudioEngine {
    lastError="Live audio running";return true
   }catch(t:Throwable){lastError=t.message?:"Audio start failed";stop();return false}
  }
+ private fun softLimit(sample:Float):Float {
+  val x=sample.coerceIn(-4f,4f)
+  val magnitude=kotlin.math.abs(x)
+  if(magnitude<=0.78f)return x
+  val limited=0.78f+0.20f*kotlin.math.tanh(((magnitude-0.78f)/0.20f).toDouble()).toFloat()
+  return kotlin.math.sign(x)*limited
+ }
  private fun applyOutputRoute(track:AudioTrack) {
   val device=preferredOutputDevice
   if(device!=null) track.setPreferredDevice(device)
@@ -73,10 +80,26 @@ class AudioEngine {
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
   val dsp=DspProcessor(rate);val src=ShortArray(256);val dst=ShortArray(512)
   while(running){
-   val count=rec.read(src,0,src.size,AudioRecord.READ_BLOCKING);if(count<=0)continue
-   for(i in 0 until count){val pair=dsp.process(src[i]/32768f,params);dst[i*2]=(pair.first.coerceIn(-.98f,.98f)*32767f).toInt().toShort();dst[i*2+1]=(pair.second.coerceIn(-.98f,.98f)*32767f).toInt().toShort()}
-   var sent=0;val total=count*2
-   while(sent<total&&running){val n=track.write(dst,sent,total-sent,AudioTrack.WRITE_BLOCKING);if(n<=0)break;sent+=n}
+   try {
+    val count=rec.read(src,0,src.size,AudioRecord.READ_BLOCKING)
+    if(count<0){lastError="Microphone read failed: $count";running=false;break}
+    if(count==0)continue
+    for(i in 0 until count){
+     val pair=dsp.process(src[i]/32768f,params)
+     dst[i*2]=(softLimit(pair.first)*32767f).toInt().toShort()
+     dst[i*2+1]=(softLimit(pair.second)*32767f).toInt().toShort()
+    }
+    var sent=0;val total=count*2
+    while(sent<total&&running){
+     val n=track.write(dst,sent,total-sent,AudioTrack.WRITE_BLOCKING)
+     if(n<0){lastError="Speaker write failed: $n";running=false;break}
+     if(n==0)break
+     sent+=n
+    }
+   } catch(t:Throwable) {
+    lastError=t.message?: "Live audio processing failed"
+    running=false
+   }
   }
  }
  @Synchronized fun stop(){
