@@ -229,8 +229,42 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun PresetPage(selected:String,apply:(Preset)->Unit){
- Column(Modifier.fillMaxWidth().padding(horizontal=13.dp)){Text("PRESET RACK",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Text("Choose a ready-made sound setup.",color=MUTED,fontSize=9.sp);Spacer(Modifier.height(7.dp))
- LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)){items(presets){pr->Row(Modifier.fillMaxWidth().background(if(selected==pr.name)Color(0xFF14343B) else PANEL,RoundedCornerShape(11.dp)).clickable{apply(pr)}.padding(11.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp);Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)};Text("APPLY",color=NEON,fontSize=9.sp)}}}
+ var query by remember { mutableStateOf("") }
+ var filter by remember { mutableStateOf("All") }
+ val visible = presets.filter { pr ->
+  val matchesText = pr.name.contains(query.trim(), ignoreCase = true)
+  val n = pr.name.lowercase()
+  val matchesGroup = when(filter) {
+   "Naat" -> n.contains("naat") || n.contains("hamd") || n.contains("manqabat") || n.contains("devotional") || n.contains("recital")
+   "Qasida" -> n.contains("qasida") || n.contains("qawwali") || n.contains("mosque") || n.contains("hall")
+   "Studio FX" -> n.contains("studio") || n.contains("analog") || n.contains("ping") || n.contains("slap") || n.contains("wide") || n.contains("echo") || n.contains("room")
+   else -> true
+  }
+  matchesText && matchesGroup
+ }
+ Column(Modifier.fillMaxWidth().padding(horizontal=13.dp)) {
+  Text("PRESET RACK • ${presets.size} READY-MADE",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp)
+  Text("Search and apply a sound setup.",color=MUTED,fontSize=9.sp)
+  Spacer(Modifier.height(7.dp))
+  OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search kalam or preset name…",fontSize=11.sp)},textStyle=MaterialTheme.typography.bodySmall)
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+   listOf("All","Naat","Qasida","Studio FX").forEach { item ->
+    Mode(item,filter==item,Modifier.weight(1f),true){filter=item}
+   }
+  }
+  Spacer(Modifier.height(6.dp))
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+   items(visible) { pr ->
+    Row(Modifier.fillMaxWidth().background(if(selected==pr.name)Color(0xFF14343B) else PANEL,RoundedCornerShape(11.dp)).clickable{apply(pr)}.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
+     Column(Modifier.weight(1f)) {
+      Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp)
+      Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)
+     }
+     Text("APPLY",color=NEON,fontSize=9.sp)
+    }
+   }
+   if(visible.isEmpty()) item { Text("No matching presets",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
+  }
  }
 }
 @Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit){
