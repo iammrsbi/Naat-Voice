@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 object WavExporter {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun export(context: Context, uri: Uri, params: AudioParameters, callback: (String) -> Unit) {
+    fun export(context: Context, uri: Uri, params: AudioParameters, previewOnly: Boolean = false, callback: (String) -> Unit) {
         worker.execute {
             var extractor: MediaExtractor? = null
             var decoder: MediaCodec? = null
@@ -116,6 +116,9 @@ object WavExporter {
                 output.flush()
                 output.close()
                 writeHeader(temp, dataBytes, sampleRate, 2)
+                if (previewOnly) {
+                    resultMessage = "PREVIEW_FILE:" + temp.absolutePath
+                } else {
                 val displayName = "NaatVoice-Processed-" + System.currentTimeMillis() + ".wav"
                 if (Build.VERSION.SDK_INT >= 29) {
                     val values = ContentValues().apply {
@@ -133,6 +136,7 @@ object WavExporter {
                     val destination = File(directory, displayName)
                     temp.copyTo(destination, overwrite = true)
                     resultMessage = "Export complete: " + destination.absolutePath
+                }
                 }
             } catch (t: Throwable) {
                 resultMessage = "WAV export failed: " + (t.message ?: t.javaClass.simpleName)
