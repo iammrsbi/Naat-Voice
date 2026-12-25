@@ -161,7 +161,7 @@ class MainActivity:ComponentActivity(){
    Text("DIGITAL DELAY MAX",color=Color(0xFF17243B),fontSize=13.sp,fontWeight=FontWeight.Black)
    Text("ELVEL  •  FEEDBACK  •  TIME",color=Color(0xFF6E685D),fontSize=8.sp)
    Spacer(Modifier.height(6.dp))
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("LIVE MIC","FILE ECHO","5-BAND EQ","PRESETS").forEachIndexed{i,label->Box(Modifier.weight(1f).background(Color(0xFF243B5C),RoundedCornerShape(6.dp)).clickable{}.padding(vertical=9.dp),contentAlignment=Alignment.Center){Text(label,color=Color.White,fontSize=7.sp,fontWeight=FontWeight.Bold)}}}
+   Text("LIVE MIC  •  FILE ECHO  •  5-BAND EQ  •  PRESET RACK",color=Color(0xFF243B5C),fontSize=7.sp,fontWeight=FontWeight.Bold)
    Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=Color(0xFF253D61),fontSize=8.sp,modifier=Modifier.align(Alignment.End).clickable{tap()}.padding(top=5.dp))
   }
  }
