@@ -98,7 +98,7 @@ class MainActivity:ComponentActivity(){
   LaunchedEffect(p){engine.update(p)}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
-  MaterialTheme(colorScheme=if(theme=="Light") lightColorScheme(primary=Color(0xFF007F79),background=Color(0xFFF1F5F8),surface=Color.White,onSurface=Color(0xFF142333),onBackground=Color(0xFF142333)) else darkColorScheme(primary=NEON,background=BG,surface=PANEL,onSurface=Color.White,onBackground=Color.White)){
+  MaterialTheme(colorScheme=if(theme=="Classic Cream" || theme=="Ivory Silver") lightColorScheme(primary=Color(0xFF9A742F),background=if(theme=="Classic Cream") Color(0xFFF2E8D5) else Color(0xFFE8EDF0),surface=Color.White,onSurface=Color(0xFF24211B),onBackground=Color(0xFF24211B)) else darkColorScheme(primary=NEON,background=if(theme=="Emerald Gold") Color(0xFF071A16) else BG,surface=if(theme=="Emerald Gold") Color(0xFF122A23) else PANEL,onSurface=Color.White,onBackground=Color.White)){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
@@ -106,7 +106,7 @@ class MainActivity:ComponentActivity(){
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
-     Page.THEMES->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Titanium"->Color(0xFFB9C8D8);"Blue Glass"->Color(0xFF438BFF);"Light"->Color(0xFF007F79);else->Color(0xFF20E6D2)}})
+     Page.THEMES->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
       try {
@@ -225,7 +225,7 @@ class MainActivity:ComponentActivity(){
    Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))};Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))
    }
   }}
-  Panel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("THEME",color=MUTED,fontSize=9.sp);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Neon Dark","Titanium","Blue Glass","Light").forEach{Mode(it,theme==it,Modifier.weight(1f),true){setTheme(it)}}}}}
+  Panel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("THEME",color=MUTED,fontSize=9.sp);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Classic Cream","Emerald Gold","Midnight Black","Ivory Silver").forEach{Mode(it,theme==it,Modifier.weight(1f),true){setTheme(it)}}}}}
  }
 }
 @Composable private fun PresetPage(selected:String,apply:(Preset)->Unit){
