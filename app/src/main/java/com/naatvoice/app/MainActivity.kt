@@ -133,25 +133,37 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,change:(AudioParameters)->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
- Column(Modifier.fillMaxWidth().padding(horizontal=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
-  Panel(Modifier.fillMaxWidth().weight(1f)){
-   Column(Modifier.fillMaxSize().padding(13.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("MAIN DELAY PEDAL",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Black,fontSize=13.sp,modifier=Modifier.weight(1f));Text(if(p.bypass)"BYPASS" else "FX ON",color=if(p.bypass)MUTED else NEON,fontSize=9.sp)}
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
-     Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
-     Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
-    }
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("DELAY MODE",color=MUTED,fontSize=10.sp);Text("TAP TEMPO • "+if(bpm>0)"$bpm BPM" else "TAP",color=NEON,fontSize=9.sp,modifier=Modifier.clickable{tap()}.padding(4.dp))}
-    val modes=listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200,DelayMode.MODULATE,DelayMode.ANALOG,DelayMode.HOLD)
-    modes.chunked(4).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";DelayMode.MS3200->"3200ms";DelayMode.MODULATE->"MOD";DelayMode.ANALOG->"ANALOG";else->"HOLD"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}};Spacer(Modifier.height(5.dp))}
-    Spacer(Modifier.weight(1f))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Action(if(locked)"UNLOCK" else "LOCK",Modifier.weight(1f),lock);Action(if(p.bypass)"FX ON" else "BYPASS",Modifier.weight(1f),bypass)}
+ Column(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF080A0D),RoundedCornerShape(18.dp)).padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally){
+   Text("PROFESSIONAL DIGITAL DELAY PEDAL",color=Color(0xFFC8A45B),fontSize=8.sp,letterSpacing=1.5.sp)
+   Text("DIGITAL DELAY MAX",color=Color(0xFFE7B94D),fontSize=17.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+   Spacer(Modifier.height(9.dp))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+    Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
+    Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
+    Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
    }
+   Spacer(Modifier.height(5.dp))
+   Box(Modifier.size(124.dp).background(Brush.radialGradient(listOf(Color(0xFF526D9C),Color(0xFF111B30),Color(0xFF05080D))),CircleShape).padding(7.dp).background(Color(0xFF101827),CircleShape),contentAlignment=Alignment.Center){
+    Column(horizontalAlignment=Alignment.CenterHorizontally){
+     Text("DELAY MODE",color=Color(0xFFB8C7DA),fontSize=8.sp,letterSpacing=1.sp)
+     Text(when(p.mode){DelayMode.MS50->"50 ms";DelayMode.MS200->"200 ms";DelayMode.MS800->"800 ms";DelayMode.MS3200->"3200 ms";DelayMode.MODULATE->"MODULATE";DelayMode.ANALOG->"ANALOG";DelayMode.HOLD->"HOLD";else->"${p.delayMs} ms"},color=Color(0xFF75A9FF),fontSize=18.sp,fontWeight=FontWeight.Black)
+     Text("TAP TO SET",color=Color(0xFFE7B94D),fontSize=7.sp,modifier=Modifier.clickable{tap()}.padding(5.dp))
+    }
+   }
+   Spacer(Modifier.height(8.dp))
+   val modes=listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200,DelayMode.MODULATE,DelayMode.ANALOG,DelayMode.HOLD)
+   modes.chunked(4).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";DelayMode.MS3200->"3200ms";DelayMode.MODULATE->"MOD";DelayMode.ANALOG->"ANALOG";else->"HOLD"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}};Spacer(Modifier.height(4.dp))}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Action(if(locked)"UNLOCK" else "LOCK",Modifier.weight(1f),lock);Action(if(p.bypass)"FX ON" else "BYPASS",Modifier.weight(1f),bypass)}
   }
-  Spacer(Modifier.height(7.dp));Text("STEREO DELAY • HALL REVERB • VOCAL FX",color=MUTED,fontSize=9.sp,letterSpacing=1.sp)
+  Spacer(Modifier.height(7.dp))
+  Column(Modifier.fillMaxWidth().background(Color(0xFFF1E8D7),RoundedCornerShape(16.dp)).padding(10.dp)){
+   Text("DIGITAL DELAY MAX",color=Color(0xFF17243B),fontSize=13.sp,fontWeight=FontWeight.Black)
+   Text("ELVEL  •  FEEDBACK  •  TIME",color=Color(0xFF6E685D),fontSize=8.sp)
+   Spacer(Modifier.height(6.dp))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("LIVE MIC","FILE ECHO","5-BAND EQ","PRESETS").forEachIndexed{i,label->Box(Modifier.weight(1f).background(Color(0xFF243B5C),RoundedCornerShape(6.dp)).clickable{}.padding(vertical=9.dp),contentAlignment=Alignment.Center){Text(label,color=Color.White,fontSize=7.sp,fontWeight=FontWeight.Bold)}}}
+   Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=Color(0xFF253D61),fontSize=8.sp,modifier=Modifier.align(Alignment.End).clickable{tap()}.padding(top=5.dp))
+  }
  }
 }
 @Composable private fun Live(live:Boolean,status:String,p:AudioParameters,start:()->Unit,change:(AudioParameters)->Unit){
