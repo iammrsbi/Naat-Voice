@@ -25,14 +25,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Compile Kotlin only for fix branch
-        if: github.ref_name == 'fix/audio-routing-and-preview'
-        run: gradle --no-daemon :app:compileDebugKotlin
       - name: Build debug APK
-        if: github.ref_name == 'development'
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'development'
         with:
           name: Naat-Voice-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
