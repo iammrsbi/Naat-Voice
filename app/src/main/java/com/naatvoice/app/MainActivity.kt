@@ -157,7 +157,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun Header(live:Boolean,route:String,onRoute:()->Unit){
  Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-  Column(Modifier.weight(1f)){Text("NAAT VOICE",color=MaterialTheme.colorScheme.onSurface,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("DIGITAL DELAY • VOCAL PROCESSOR",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
+  Column(Modifier.weight(1f)){Text("DIGITAL DELAY MAX",color=MaterialTheme.colorScheme.onSurface,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp);Text("MALEK IDRISH • DIGITAL DELAY PEDAL",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
   Box(Modifier.size(9.dp).background(if(live)NEON else MUTED,CircleShape));Spacer(Modifier.width(5.dp));Text(if(live)"LIVE" else "OFF",color=if(live)NEON else MUTED,fontSize=10.sp)
   Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
  }
