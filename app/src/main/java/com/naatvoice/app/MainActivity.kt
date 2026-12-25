@@ -191,7 +191,12 @@ class MainActivity:ComponentActivity(){
    Text("DIGITAL DELAY MAX",color=Color(0xFF17243B),fontSize=13.sp,fontWeight=FontWeight.Black)
    Text("ELVEL  •  FEEDBACK  •  TIME",color=Color(0xFF6E685D),fontSize=8.sp)
    Spacer(Modifier.height(6.dp))
-   Text("LIVE MIC  •  FILE ECHO  •  5-BAND EQ  •  PRESET RACK",color=Color(0xFF243B5C),fontSize=7.sp,fontWeight=FontWeight.Bold)
+   Text("LIVE MIC SETTINGS",color=Color(0xFF243B5C),fontSize=9.sp,fontWeight=FontWeight.Black)
+   Text("Careful: Use earphones or keep speaker away from mic to prevent feedback howl.",color=Color(0xFF8B3E32),fontSize=8.sp)
+   Setting("MASTER GAIN",p.masterGain,0f,1.5f,"%.2fx".format(p.masterGain)){change(p.copy(masterGain=it))}
+   Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
+   Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
+   Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
    Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=Color(0xFF253D61),fontSize=8.sp,modifier=Modifier.align(Alignment.End).clickable{tap()}.padding(top=5.dp))
   }
  }
@@ -217,6 +222,19 @@ class MainActivity:ComponentActivity(){
  Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(12.dp)){
    Text("5-BAND GRAPHIC EQ",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp);Text("Gain −12 dB to +12 dB",color=MUTED,fontSize=9.sp)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+    listOf("NAAT VOICE","FLAT","BASS BOOST","CLEAR VOCAL").forEach { preset ->
+     Mode(preset,false,Modifier.weight(1f),true) {
+      val values=when(preset) {
+       "NAAT VOICE" -> listOf(2f,1f,0f,2f,3f)
+       "BASS BOOST" -> listOf(6f,4f,0f,-1f,-2f)
+       "CLEAR VOCAL" -> listOf(-2f,-1f,2f,4f,3f)
+       else -> listOf(0f,0f,0f,0f,0f)
+      }
+      change(p.copy(eq=values))
+     }
+    }
+   }
    val names=listOf("80 Hz","250 Hz","1 kHz","4 kHz","10 kHz")
    Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp)){names.forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f".format(p.eq[i]),color=NEON,fontSize=10.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=8.sp)}}}
    Divider(color=Color(0xFF2C3B4E));Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
