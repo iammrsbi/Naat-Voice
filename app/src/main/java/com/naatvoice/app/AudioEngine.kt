@@ -25,15 +25,17 @@ class AudioEngine {
  private var agc:AutomaticGainControl?=null
  @Volatile var lastError="Ready";private set
  @Volatile private var bluetoothOutput=false
+ @Volatile private var preferredOutputDevice:AudioDeviceInfo?=null
  fun update(value:AudioParameters){params=value}
- @Synchronized fun setOutputBluetooth(enabled:Boolean):Boolean {
+ @Synchronized fun setOutputBluetooth(enabled:Boolean, device:AudioDeviceInfo?):Boolean {
   bluetoothOutput=enabled
+  preferredOutputDevice=device
+  if(device==null){lastError=if(enabled)"Bluetooth audio device not connected" else "Phone speaker unavailable";return false}
   val track=output ?: return true
   return try {
-   val type=if(enabled) AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-   val device=track.routedDevice?.takeIf { it.type==type } ?: track.availableDevices.firstOrNull { it.type==type }
-   if(device==null){lastError=if(enabled)"Bluetooth audio device not connected" else "Phone speaker unavailable";false}
-   else { val ok=track.setPreferredDevice(device);lastError=if(ok) (if(enabled)"Output: BT CONNECT" else "Output: Mobile Speaker") else "Unable to select output device";ok }
+   val ok=track.setPreferredDevice(device)
+   lastError=if(ok) (if(enabled)"Output: BT CONNECT" else "Output: Mobile Speaker") else "Unable to select output device"
+   ok
   } catch(t:Throwable){lastError=t.message?:"Output routing failed";false}
  }
  @Synchronized fun start():Boolean {
@@ -63,8 +65,7 @@ class AudioEngine {
   }catch(t:Throwable){lastError=t.message?:"Audio start failed";stop();return false}
  }
  private fun applyOutputRoute(track:AudioTrack) {
-  val type=if(bluetoothOutput) AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-  val device=track.availableDevices.firstOrNull { it.type==type }
+  val device=preferredOutputDevice
   if(device!=null) track.setPreferredDevice(device)
   else if(bluetoothOutput) lastError="Bluetooth audio device not connected"
  }
