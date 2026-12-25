@@ -24,6 +24,9 @@ class AudioEngine {
  private var ns:NoiseSuppressor?=null
  private var agc:AutomaticGainControl?=null
  @Volatile var lastError="Ready";private set
+ @Volatile var inputPeak:Float=0f;private set
+ @Volatile var checkPeak:Float=0f;private set
+ @Volatile var outputPeak:Float=0f;private set
  @Volatile private var bluetoothOutput=false
  @Volatile private var preferredOutputDevice:AudioDeviceInfo?=null
  fun update(value:AudioParameters){params=value}
@@ -81,14 +84,21 @@ class AudioEngine {
   val dsp=DspProcessor(rate);val src=ShortArray(256);val dst=ShortArray(512)
   while(running){
    try {
+    var inPeak=0f;var dspPeak=0f;var outPeak=0f
     val count=rec.read(src,0,src.size,AudioRecord.READ_BLOCKING)
     if(count<0){lastError="Microphone read failed: $count";running=false;break}
     if(count==0)continue
     for(i in 0 until count){
-     val pair=dsp.process(src[i]/32768f,params)
-     dst[i*2]=(softLimit(pair.first)*32767f).toInt().toShort()
-     dst[i*2+1]=(softLimit(pair.second)*32767f).toInt().toShort()
+     val raw=src[i]/32768f
+     inPeak=max(inPeak,abs(raw))
+     val pair=dsp.process(raw,params)
+     dspPeak=max(dspPeak,max(abs(pair.first),abs(pair.second)))
+     val left=softLimit(pair.first);val right=softLimit(pair.second)
+     outPeak=max(outPeak,max(abs(left),abs(right)))
+     dst[i*2]=(left*32767f).toInt().toShort()
+     dst[i*2+1]=(right*32767f).toInt().toShort()
     }
+    inputPeak=inPeak;checkPeak=dspPeak.coerceAtMost(1f);outputPeak=outPeak
     var sent=0;val total=count*2
     while(sent<total&&running){
      val n=track.write(dst,sent,total-sent,AudioTrack.WRITE_BLOCKING)
@@ -103,7 +113,7 @@ class AudioEngine {
   }
  }
  @Synchronized fun stop(){
-  running=false;try{input?.stop()}catch(_:Throwable){}
+  running=false;inputPeak=0f;checkPeak=0f;outputPeak=0f;try{input?.stop()}catch(_:Throwable){}
   try{thread?.join(700)}catch(_:InterruptedException){Thread.currentThread().interrupt()}
   try{output?.pause();output?.flush();output?.stop()}catch(_:Throwable){}
   try{input?.release();output?.release()}catch(_:Throwable){}
