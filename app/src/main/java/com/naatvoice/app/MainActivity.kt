@@ -118,10 +118,14 @@ class MainActivity:ComponentActivity(){
   }
  }
  }
- private fun routeOutput(bt:Boolean){val am=getSystemService(AUDIO_SERVICE) as AudioManager;try{
-  if(android.os.Build.VERSION.SDK_INT>=31){val d=if(bt)am.availableCommunicationDevices.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP||it.type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET||it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO}else am.availableCommunicationDevices.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER};if(d!=null)am.setCommunicationDevice(d)}
-  else{@Suppress("DEPRECATION") am.isSpeakerphoneOn=!bt}
- }catch(_:Throwable){}}
+ private fun routeOutput(bt:Boolean){
+  val am=getSystemService(AUDIO_SERVICE) as AudioManager
+  val wanted=if(bt) android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+  val connected=am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any{it.type==wanted}
+  if(!connected){status=if(bt)"BT CONNECT: device not connected" else "Mobile Speaker unavailable";return}
+  val routed=engine.setOutputBluetooth(bt)
+  status=if(routed) if(bt)"OUTPUT: BT CONNECT" else "OUTPUT: MOBILE SPEAKER" else engine.lastError
+ }
  override fun onDestroy(){engine.stop();player?.release();super.onDestroy()}
 }
 
