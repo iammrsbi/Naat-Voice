@@ -110,7 +110,31 @@ class MainActivity:ComponentActivity(){
      Page.FX->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Titanium"->Color(0xFFB9C8D8);"Blue Glass"->Color(0xFF438BFF);"Light"->Color(0xFF007F79);else->Color(0xFF20E6D2)}})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
-      try{val mp=player;if(mp!=null){if(playing){mp.pause();playing=false}else{mp.start();playing=true;fileStatus="Playing selected file"}}else fileStatus="Select an audio file first"}catch(t:Throwable){fileStatus=t.message?:"Playback failed"}
+      try {
+       val mp=player
+       if(mp!=null && playing){mp.pause();playing=false;fileStatus="Processed preview paused"}
+       else {
+        val source=fileUri
+        if(source==null) fileStatus="Select an audio file first"
+        else {
+         fileStatus="Processing effects for preview…"
+         WavExporter.export(this@MainActivity,source,p,previewOnly=true){result->
+          if(result.startsWith("PREVIEW_FILE:")){
+           try {
+            player?.release()
+            val preview=MediaPlayer()
+            preview.setDataSource(result.removePrefix("PREVIEW_FILE:"))
+            preview.setOnPreparedListener{prepared->duration=prepared.duration.coerceAtLeast(0);position=0;prepared.start();playing=true;fileStatus="Playing processed preview"}
+            preview.setOnCompletionListener{playing=false;position=0}
+            preview.setOnErrorListener{_,what,extra->playing=false;fileStatus="Preview playback error $what/$extra";true}
+            player=preview
+            preview.prepareAsync()
+           } catch(t:Throwable){playing=false;fileStatus="Preview failed: "+(t.message?:"MediaPlayer error")}
+          } else {playing=false;fileStatus=result}
+         }
+        }
+       }
+      } catch(t:Throwable){playing=false;fileStatus=t.message?:"Processed preview failed"}
      },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}}, { val uri=fileUri; if(uri==null) fileStatus="Select an audio file first" else { fileStatus="Exporting processed WAV…"; WavExporter.export(this@MainActivity,uri,p){fileStatus=it} } }, {try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0})
     }
     Nav(page){page=it}
