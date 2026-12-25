@@ -24,7 +24,18 @@ class AudioEngine {
  private var ns:NoiseSuppressor?=null
  private var agc:AutomaticGainControl?=null
  @Volatile var lastError="Ready";private set
+ @Volatile private var bluetoothOutput=false
  fun update(value:AudioParameters){params=value}
+ @Synchronized fun setOutputBluetooth(enabled:Boolean):Boolean {
+  bluetoothOutput=enabled
+  val track=output ?: return true
+  return try {
+   val type=if(enabled) AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+   val device=track.routedDevice?.takeIf { it.type==type } ?: track.availableDevices.firstOrNull { it.type==type }
+   if(device==null){lastError=if(enabled)"Bluetooth audio device not connected" else "Phone speaker unavailable";false}
+   else { val ok=track.setPreferredDevice(device);lastError=if(ok) (if(enabled)"Output: BT CONNECT" else "Output: Mobile Speaker") else "Unable to select output device";ok }
+  } catch(t:Throwable){lastError=t.message?:"Output routing failed";false}
+ }
  @Synchronized fun start():Boolean {
   if(running)return true
   val rate=44100
@@ -36,11 +47,12 @@ class AudioEngine {
     .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
     .setBufferSizeInBytes(max(im*2,8192)).build()
    if(rec.state!=AudioRecord.STATE_INITIALIZED){rec.release();lastError="Microphone initialization failed";return false}
-   val track=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+   val track=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
     .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
     .setBufferSizeInBytes(max(om*2,16384)).setTransferMode(AudioTrack.MODE_STREAM).build()
    if(track.state!=AudioTrack.STATE_INITIALIZED){rec.release();track.release();lastError="Speaker output initialization failed";return false}
    input=rec;output=track
+   applyOutputRoute(track)
    if(AcousticEchoCanceler.isAvailable())aec=AcousticEchoCanceler.create(rec.audioSessionId)
    if(NoiseSuppressor.isAvailable())ns=NoiseSuppressor.create(rec.audioSessionId)
    if(AutomaticGainControl.isAvailable())agc=AutomaticGainControl.create(rec.audioSessionId)
@@ -49,6 +61,12 @@ class AudioEngine {
    thread=Thread({audioLoop(rec,track,rate)},"NaatVoice-DSP").also{it.start()}
    lastError="Live audio running";return true
   }catch(t:Throwable){lastError=t.message?:"Audio start failed";stop();return false}
+ }
+ private fun applyOutputRoute(track:AudioTrack) {
+  val type=if(bluetoothOutput) AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+  val device=track.availableDevices.firstOrNull { it.type==type }
+  if(device!=null) track.setPreferredDevice(device)
+  else if(bluetoothOutput) lastError="Bluetooth audio device not connected"
  }
  private fun audioLoop(rec:AudioRecord,track:AudioTrack,rate:Int){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
