@@ -124,6 +124,8 @@ class MainActivity:ComponentActivity(){
             player?.release()
             val preview=MediaPlayer()
             preview.setDataSource(result.removePrefix("PREVIEW_FILE:"))
+            preview.setVolume(volume,volume)
+            preview.isLooping=loop
             preview.setOnPreparedListener{prepared->duration=prepared.duration.coerceAtLeast(0);position=0;prepared.start();playing=true;fileStatus="Playing processed preview"}
             preview.setOnCompletionListener{playing=false;position=0}
             preview.setOnErrorListener{_,what,extra->playing=false;fileStatus="Preview playback error $what/$extra";true}
