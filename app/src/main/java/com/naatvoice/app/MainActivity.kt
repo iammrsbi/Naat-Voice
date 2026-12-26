@@ -36,7 +36,7 @@ private val PANEL=Color(0xFF121D2D)
 private val accentState=mutableStateOf(Color(0xFF20E6D2))
 private val NEON get()=accentState.value
 private val MUTED=Color(0xFF91A2B9)
-private enum class Page { PEDAL,PRESETS,FILES,THEMES }
+private enum class Page { PEDAL,LIVE,FILES,PRESETS,EQUALIZER,SETTINGS }
 private data class Preset(val name:String,val delay:Int,val feedback:Float,val echo:Float,val reverb:Float,val decay:Float)
 private val presets=listOf(
 Preset("Naat Khawani",380,.35f,.40f,.45f,2.8f),Preset("Hamd",250,.25f,.34f,.30f,2.2f),
@@ -110,7 +110,9 @@ class MainActivity:ComponentActivity(){
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)})
-     Page.THEMES->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
+     Page.SETTINGS->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
+     Page.EQUALIZER->EqualizerPage(p){p=it}
+     Page.LIVE->Live(live,status,p,{if(live){engine.stop();live=false;status="READY • MIC OFF"}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
       try {
@@ -167,45 +169,29 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit){
- Column(Modifier.fillMaxSize().padding(horizontal=10.dp, vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column { Text("PROFESSIONAL DIGITAL DELAY PEDAL",color=Color(0xFFC8A45B),fontSize=8.sp,letterSpacing=1.4.sp);Text("DIGITAL DELAY MAX",color=Color(0xFFE7B94D),fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
-   Column(horizontalAlignment=Alignment.End){Text(if(live)"● LIVE" else "○ STANDBY",color=if(live)Color(0xFF45D6B0) else MUTED,fontSize=9.sp,fontWeight=FontWeight.Bold);Text("REAL-TIME ECHO",color=MUTED,fontSize=7.sp)}
+ val gold=Color(0xFFD5B66F); val cream=Color(0xFFF1E5C9); val ink=Color(0xFF17191E)
+ Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+   Column { Text("PROFESSIONAL DIGITAL DELAY PEDAL",color=gold,fontSize=8.sp,letterSpacing=1.5.sp);Text("DIGITAL DELAY MAX",color=gold,fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
+   Column(horizontalAlignment=Alignment.End){Text(if(live)"● LIVE" else "○ STANDBY",color=if(live)Color(0xFF43D8A8) else MUTED,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("REAL-TIME ECHO",color=MUTED,fontSize=8.sp)}
   }
-  Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF090B10),RoundedCornerShape(18.dp)).padding(2.dp).background(Color(0xFFB99A55),RoundedCornerShape(17.dp)).padding(2.dp).background(Color(0xFF07090E),RoundedCornerShape(15.dp)).padding(horizontal=10.dp, vertical=9.dp)){
-   Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Meter("IN",inputMeter,Modifier.weight(1f));Meter("CHECK",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
-     Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
-     Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
-    }
-    Box(Modifier.size(124.dp).background(Brush.radialGradient(listOf(Color(0xFF7C8EBB),Color(0xFF202B48),Color(0xFF05070B))),CircleShape).padding(5.dp).background(Color(0xFF101827),CircleShape),contentAlignment=Alignment.Center){
-     Column(horizontalAlignment=Alignment.CenterHorizontally){
-      Text("DELAY MODE",color=Color(0xFFC8A45B),fontSize=8.sp,letterSpacing=1.sp)
-      Text(when(p.mode){DelayMode.MS50->"50 ms";DelayMode.MS200->"200 ms";DelayMode.MS800->"800 ms";DelayMode.MS3200->"3200 ms";DelayMode.MODULATE->"MODULATE";DelayMode.ANALOG->"ANALOG";DelayMode.HOLD->"HOLD";else->"${p.delayMs} ms"},color=Color(0xFFE7B94D),fontSize=18.sp,fontWeight=FontWeight.Black)
-      Text("TAP TO SET",color=NEON,fontSize=7.sp,modifier=Modifier.clickable{tap()}.padding(4.dp))
-     }
-    }
-    val modes=listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200,DelayMode.MODULATE,DelayMode.ANALOG,DelayMode.HOLD)
-    modes.chunked(4).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";DelayMode.MS3200->"3200ms";DelayMode.MODULATE->"MOD";DelayMode.ANALOG->"ANALOG";else->"HOLD ECHO"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}}}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-     Action("TAP TEMPO",Modifier.weight(1f)){tap()}
-     Action("LOOP",Modifier.weight(1f)){mode(if(p.mode==DelayMode.HOLD)DelayMode.STANDARD else DelayMode.HOLD)}
-     Action("RESET",Modifier.weight(1f)){change(AudioParameters())}
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-     Mode(if(p.pingPong)"PING-PONG ON" else "PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))}
-     Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()}
-     Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-     Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=if(p.mode==DelayMode.HOLD)NEON else Color(0xFFC8A45B),fontSize=8.sp,fontWeight=FontWeight.Bold)
-     Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=8.sp)
-    }
+  Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF090A0E),RoundedCornerShape(22.dp)).padding(3.dp).background(gold,RoundedCornerShape(20.dp)).padding(3.dp).background(Color(0xFF080A10),RoundedCornerShape(18.dp)).padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("CHECK",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
+    Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
+    Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
    }
+   Box(Modifier.size(132.dp).background(Brush.radialGradient(listOf(Color(0xFF6D85A5),Color(0xFF17263A),Color(0xFF05080D))),CircleShape).padding(6.dp).background(Color(0xFF111B2B),CircleShape),contentAlignment=Alignment.Center){
+    Column(horizontalAlignment=Alignment.CenterHorizontally){Text("DELAY MODE",color=gold,fontSize=9.sp,letterSpacing=1.sp);Text("${p.delayMs} ms",color=gold,fontSize=22.sp,fontWeight=FontWeight.Black);Text("TAP TO SET",color=NEON,fontSize=8.sp,modifier=Modifier.clickable{tap()}.padding(4.dp))}
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200).forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";else->"3200ms"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("MOD",p.mode==DelayMode.MODULATE,Modifier.weight(1f),!locked){mode(DelayMode.MODULATE)};Mode("ANALOG",p.mode==DelayMode.ANALOG,Modifier.weight(1f),!locked){mode(DelayMode.ANALOG)};Mode("HOLD ECHO",p.mode==DelayMode.HOLD,Modifier.weight(1f),!locked){mode(DelayMode.HOLD)}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Action("TAP TEMPO",Modifier.weight(1f)){tap()};Action("LOOP",Modifier.weight(1f)){mode(if(p.mode==DelayMode.HOLD)DelayMode.STANDARD else DelayMode.HOLD)};Action("RESET",Modifier.weight(1f)){change(AudioParameters())}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()};Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=gold,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=9.sp)}
   }
-  Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(42.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=11.sp,fontWeight=FontWeight.Black)}
+  Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(44.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=12.sp,fontWeight=FontWeight.Black)}
  }
 }
 @Composable private fun Live(live:Boolean,status:String,p:AudioParameters,start:()->Unit,change:(AudioParameters)->Unit){
@@ -304,7 +290,8 @@ class MainActivity:ComponentActivity(){
  Text("MP3 / WAV / M4A import, playback and effect-processed stereo WAV export.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
  }}}
 }
-@Composable private fun Nav(page:Page,select:(Page)->Unit){val tabs=listOf(Page.PEDAL to "LIVE MIC",Page.FILES to "FILE ECHO",Page.PRESETS to "PRESETS",Page.THEMES to "THEMES");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(5.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(8.dp)).clickable{select(p)}.padding(vertical=11.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold)}}}}
+@Composable private fun Nav(page:Page,select:(Page)->Unit){val tabs=listOf(Page.LIVE to "LIVE MIC",Page.FILES to "FILE ECHO",Page.PRESETS to "PRESETS",Page.EQUALIZER to "EQUALIZER",Page.SETTINGS to "SETTINGS");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(3.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(7.dp)).clickable{select(p)}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=7.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}}}
+@Composable private fun EqualizerPage(p:AudioParameters,change:(AudioParameters)->Unit){Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(14.dp)){Text("5-BAND EQUALIZER",color=Color(0xFFD5B66F),fontSize=17.sp,fontWeight=FontWeight.Black);Text("80 Hz • 250 Hz • 1 kHz • 4 kHz • 10 kHz",color=MUTED,fontSize=9.sp);Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("80","250","1k","4k","10k").forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f dB".format(p.eq[i]),color=NEON,fontSize=9.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=9.sp)}}}}}}}
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
 @Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xFF526B87),Color(0xFF0B1420))),CircleShape).padding(5.dp).background(Color(0xFF0C1725),CircleShape),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(value.toInt().toString(),color=NEON,fontSize=17.sp,fontWeight=FontWeight.Black);Text(unit,color=MUTED,fontSize=8.sp)}};Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold);Slider(value=value.coerceIn(min,max),onValueChange=onValue,valueRange=min..max,enabled=!disabled)}}
 @Composable private fun Mode(label:String,selected:Boolean,modifier:Modifier,enabled:Boolean,onClick:()->Unit){Box(modifier.height(32.dp).background(if(selected)NEON else Color(0xFF25364C),RoundedCornerShape(8.dp)).clickable(enabled=enabled,onClick=onClick),contentAlignment=Alignment.Center){Text(label,color=if(selected)BG else Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}
