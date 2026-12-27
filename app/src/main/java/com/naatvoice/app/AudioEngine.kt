@@ -17,6 +17,7 @@ enum class DelayMode { MS50,MS200,MS800,MS3200,MODULATE,ANALOG,HOLD,STANDARD }
 class AudioEngine {
  @Volatile private var params=AudioParameters()
  @Volatile private var running=false
+ val isRunning:Boolean get()=running
  private var input:AudioRecord?=null
  private var output:AudioTrack?=null
  private var thread:Thread?=null
