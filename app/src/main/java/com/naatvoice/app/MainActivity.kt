@@ -12,6 +12,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -309,7 +317,32 @@ class MainActivity:ComponentActivity(){
 @Composable private fun Nav(page:Page,select:(Page)->Unit){val tabs=listOf(Page.PEDAL to "PEDAL",Page.LIVE to "LIVE MIC",Page.FILES to "FILE ECHO",Page.PRESETS to "PRESETS",Page.EQUALIZER to "EQ",Page.SETTINGS to "SETTINGS");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(3.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(7.dp)).clickable{select(p)}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=7.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}}}
 @Composable private fun EqualizerPage(p:AudioParameters,change:(AudioParameters)->Unit){Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(14.dp)){Text("5-BAND EQUALIZER",color=Color(0xFFD5B66F),fontSize=17.sp,fontWeight=FontWeight.Black);Text("80 Hz • 250 Hz • 1 kHz • 4 kHz • 10 kHz",color=MUTED,fontSize=9.sp);Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("80","250","1k","4k","10k").forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f dB".format(p.eq[i]),color=NEON,fontSize=9.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=9.sp)}}}}}}}
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
-@Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(90.dp).background(Brush.radialGradient(listOf(Color(0xFF9CC7F0),Color(0xFF345B83),Color(0xFF0B1420))),CircleShape).padding(5.dp).background(Brush.linearGradient(listOf(Color(0xFF243D58),Color(0xFF070D16))),CircleShape).pointerInput(disabled,value){if(!disabled)detectDragGestures{change,drag->change.consume();onValue((value-drag.y*(max-min)/180f).coerceIn(min,max))}},contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text("●",color=Color(0xFFBFE0FF),fontSize=12.sp);Text(value.toInt().toString(),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black);Text(unit,color=MUTED,fontSize=8.sp)}};Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold);Text("DRAG TO ADJUST",color=MUTED,fontSize=6.sp)}}
+@Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){
+ val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
+ Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+  Box(Modifier.size(112.dp).pointerInput(disabled,value,min,max){if(!disabled)detectDragGestures{change,drag->change.consume();onValue((value-drag.y*(max-min)/150f).coerceIn(min,max))}},contentAlignment=Alignment.Center){
+   androidx.compose.foundation.Canvas(Modifier.fillMaxSize()){
+    val c=center; val r=size.minDimension*.46f
+    drawCircle(brush=Brush.radialGradient(listOf(Color(0xFF52647A),Color(0xFF182638),Color(0xFF05080D)),center=c,radius=r*1.35f),radius=r*1.12f,center=c)
+    drawCircle(color=Color(0xFF8E9BA9),radius=r*.99f,center=c,style=androidx.compose.ui.graphics.drawscope.Stroke(width=2.dp.toPx()))
+    drawCircle(brush=Brush.radialGradient(listOf(Color(0xFF344A62),Color(0xFF172638),Color(0xFF080F19)),center=Offset(c.x-r*.22f,c.y-r*.30f),radius=r*1.35f),radius=r*.88f,center=c)
+    drawArc(color=Color(0xFF31445A),startAngle=135f,sweepAngle=270f,useCenter=false,topLeft=Offset(c.x-r*.75f,c.y-r*.75f),size=Size(r*1.5f,r*1.5f),style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx()))
+    drawArc(color=Color(0xFF22D9C5),startAngle=135f,sweepAngle=270f*fraction,useCenter=false,topLeft=Offset(c.x-r*.75f,c.y-r*.75f),size=Size(r*1.5f,r*1.5f),style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round))
+    repeat(21){i->val a=Math.toRadians((135.0+i*13.5));val inner=r*.91f;val outer=r*(if(i%5==0).98f else .945f);drawLine(if(i%5==0)Color(0xFFE0C47E) else Color(0xFF8393A5),Offset(c.x+cos(a).toFloat()*inner,c.y+sin(a).toFloat()*inner),Offset(c.x+cos(a).toFloat()*outer,c.y+sin(a).toFloat()*outer),strokeWidth=if(i%5==0)2.dp.toPx() else 1.dp.toPx())}
+    val a=Math.toRadians((135.0+270.0*fraction));val px=c.x+cos(a).toFloat()*r*.67f;val py=c.y+sin(a).toFloat()*r*.67f
+    drawCircle(color=Color(0xFF05080D),radius=7.dp.toPx(),center=c)
+    drawLine(Color(0xFFFFE7A5),c,Offset(px,py),strokeWidth=4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawCircle(Color(0xFFFFE7A5),4.dp.toPx(),Offset(px,py))
+   }
+   Column(horizontalAlignment=Alignment.CenterHorizontally){
+    Text(value.toInt().toString(),color=Color(0xFFF7F4EC),fontSize=20.sp,fontWeight=FontWeight.Black)
+    Text(unit.trim(),color=Color(0xFF9EADBF),fontSize=8.sp,fontWeight=FontWeight.Bold)
+   }
+  }
+  Text(label,color=Color(0xFFF3E6CA),fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.7.sp)
+  Text(if(disabled)"LOCKED" else "TURN TO ADJUST",color=Color(0xFF8392A6),fontSize=6.sp,letterSpacing=.6.sp)
+ }
+}
 @Composable private fun Mode(label:String,selected:Boolean,modifier:Modifier,enabled:Boolean,onClick:()->Unit){Box(modifier.height(38.dp).background(if(selected)NEON else Color(0xFF25364C),RoundedCornerShape(8.dp)).clickable(enabled=enabled,onClick=onClick),contentAlignment=Alignment.Center){Text(label,color=if(selected)BG else Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}
 @Composable private fun Action(label:String,modifier:Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.height(42.dp),contentPadding=PaddingValues(3.dp)){Text(label,color=NEON,fontSize=9.sp)}}
 @Composable private fun Setting(label:String,value:Float,min:Float,max:Float,display:String,onValue:(Float)->Unit){Column(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(display,color=NEON,fontSize=9.sp)};Slider(value=value.coerceIn(min,max),onValueChange=onValue,valueRange=min..max)}}
