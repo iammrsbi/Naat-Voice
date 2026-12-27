@@ -63,14 +63,14 @@ class AudioEngine {
     .setBufferSizeInBytes(max(om*2,16384)).setTransferMode(AudioTrack.MODE_STREAM).build()
    if(track.state!=AudioTrack.STATE_INITIALIZED){rec.release();track.release();lastError="Speaker output initialization failed";return false}
    input=rec;output=track
-   applyOutputRoute(track)
+   val outputRouteReady=applyOutputRoute(track)
    if(AcousticEchoCanceler.isAvailable())aec=AcousticEchoCanceler.create(rec.audioSessionId)
    if(NoiseSuppressor.isAvailable())ns=NoiseSuppressor.create(rec.audioSessionId)
    if(AutomaticGainControl.isAvailable())agc=AutomaticGainControl.create(rec.audioSessionId)
    aec?.enabled=true;ns?.enabled=true;agc?.enabled=false
    running=true;rec.startRecording();track.play()
    thread=Thread({audioLoop(rec,track,rate)},"NaatVoice-DSP").also{it.start()}
-   lastError="Live audio running";return true
+   lastError=if(outputRouteReady)"Live audio running" else "Live audio running • selected output routing failed";return true
   }catch(t:Throwable){lastError=t.message?:"Audio start failed";stop();return false}
  }
  private fun softLimit(sample:Float):Float {
@@ -80,12 +80,15 @@ class AudioEngine {
   val limited=0.78f+0.20f*kotlin.math.tanh(((magnitude-0.78f)/0.20f).toDouble()).toFloat()
   return kotlin.math.sign(x)*limited
  }
- private fun applyOutputRoute(track:AudioTrack) {
+ private fun applyOutputRoute(track:AudioTrack):Boolean {
   val device=preferredOutputDevice
-  if(device!=null) {
-   val routed=try{track.setPreferredDevice(device)}catch(t:Throwable){lastError=t.message?:"Output routing failed";false}
-   if(!routed)lastError="Unable to route audio to selected output device"
-  } else if(bluetoothOutput) lastError="Bluetooth audio device not connected"
+  if(device==null) {
+   if(bluetoothOutput)lastError="Bluetooth audio device not connected"
+   return !bluetoothOutput
+  }
+  val routed=try{track.setPreferredDevice(device)}catch(t:Throwable){lastError=t.message?:"Output routing failed";false}
+  if(!routed)lastError="Unable to route audio to selected output device"
+  return routed
  }
  private fun audioLoop(rec:AudioRecord,track:AudioTrack,rate:Int){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
