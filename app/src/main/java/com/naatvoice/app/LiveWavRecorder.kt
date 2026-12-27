@@ -35,11 +35,13 @@ internal class LiveWavRecorder {
         if (!active || count <= 0) return
         try {
             val stream = output ?: return
+            val bytes = ByteArray(count * 2)
             for (i in 0 until count) {
                 val value = samples[i].toInt()
-                stream.write(value and 0xff)
-                stream.write((value shr 8) and 0xff)
+                bytes[i * 2] = (value and 0xff).toByte()
+                bytes[i * 2 + 1] = ((value shr 8) and 0xff).toByte()
             }
+            stream.write(bytes)
         } catch (_: Throwable) {
             active = false
         }
