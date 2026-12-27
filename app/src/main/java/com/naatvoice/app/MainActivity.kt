@@ -155,8 +155,14 @@ class MainActivity:ComponentActivity(){
  }
  private fun routeOutput(bt:Boolean,onStatus:(String)->Unit){
   val am=getSystemService(AUDIO_SERVICE) as AudioManager
-  val wanted=if(bt) android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP else android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-  val device=am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull{it.type==wanted}
+  val outputs=am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+  val device=if(bt) {
+   outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP}
+    ?: outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET}
+    ?: outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO}
+  } else {
+   outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER}
+  }
   if(device==null){onStatus(if(bt)"BT CONNECT: device not connected" else "Mobile Speaker unavailable");return}
   val routed=engine.setOutputBluetooth(bt,device)
   onStatus(if(routed) if(bt)"OUTPUT: BT CONNECT" else "OUTPUT: MOBILE SPEAKER" else engine.lastError)
