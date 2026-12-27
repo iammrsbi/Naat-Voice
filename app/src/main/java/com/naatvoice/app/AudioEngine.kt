@@ -82,8 +82,10 @@ class AudioEngine {
  }
  private fun applyOutputRoute(track:AudioTrack) {
   val device=preferredOutputDevice
-  if(device!=null) track.setPreferredDevice(device)
-  else if(bluetoothOutput) lastError="Bluetooth audio device not connected"
+  if(device!=null) {
+   val routed=try{track.setPreferredDevice(device)}catch(t:Throwable){lastError=t.message?:"Output routing failed";false}
+   if(!routed)lastError="Unable to route audio to selected output device"
+  } else if(bluetoothOutput) lastError="Bluetooth audio device not connected"
  }
  private fun audioLoop(rec:AudioRecord,track:AudioTrack,rate:Int){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
