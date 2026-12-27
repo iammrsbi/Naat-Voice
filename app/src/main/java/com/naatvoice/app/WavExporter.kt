@@ -77,7 +77,7 @@ object WavExporter {
                             val outFormat = decoder.outputFormat
                             sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                            pcmEncoding = try { if (outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4) AudioFormatEncoding.FLOAT else AudioFormatEncoding.PCM_16 } catch (_: Throwable) { AudioFormatEncoding.PCM_16 }
+                            pcmEncoding = try { when (outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)) { 3 -> AudioFormatEncoding.PCM_8; 4 -> AudioFormatEncoding.FLOAT; else -> AudioFormatEncoding.PCM_16 } } catch (_: Throwable) { AudioFormatEncoding.PCM_16 }
                             dsp = DspProcessor(sampleRate)
                         }
                         MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
@@ -88,15 +88,19 @@ object WavExporter {
                                 data.position(info.offset)
                                 data.limit(info.offset + info.size)
                                 val processor = dsp ?: DspProcessor(sampleRate).also { dsp = it }
-                                val frameBytes = channels * if (pcmEncoding == AudioFormatEncoding.FLOAT) 4 else 2
+                                val bytesPerSample = when (pcmEncoding) { AudioFormatEncoding.PCM_8 -> 1; AudioFormatEncoding.FLOAT -> 4; AudioFormatEncoding.PCM_16 -> 2 }
+                                val frameBytes = channels * bytesPerSample
                                 val frames = info.size / frameBytes
                                 val bytes = ByteArray(frames * 4)
                                 var outPos = 0
                                 repeat(frames) {
                                     var mono = 0f
                                     repeat(channels) {
-                                        mono += if (pcmEncoding == AudioFormatEncoding.FLOAT) data.getFloat()
-                                        else data.getShort() / 32768f
+                                        mono += when (pcmEncoding) {
+                                            AudioFormatEncoding.PCM_8 -> ((data.get().toInt() and 0xff) - 128) / 128f
+                                            AudioFormatEncoding.FLOAT -> data.getFloat()
+                                            AudioFormatEncoding.PCM_16 -> data.getShort() / 32768f
+                                        }
                                     }
                                     mono /= channels.coerceAtLeast(1)
                                     val pair = processor.process(mono, params)
@@ -174,5 +178,5 @@ object WavExporter {
         write(v and 255); write((v shr 8) and 255); write((v shr 16) and 255); write((v shr 24) and 255)
     }
     private fun RandomAccessFile.writeShortLE(v: Int) { write(v and 255); write((v shr 8) and 255) }
-    private enum class AudioFormatEncoding { PCM_16, FLOAT }
+    private enum class AudioFormatEncoding { PCM_8, PCM_16, FLOAT }
 }
