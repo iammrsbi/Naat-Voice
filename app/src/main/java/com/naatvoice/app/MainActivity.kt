@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -91,7 +92,7 @@ class MainActivity:ComponentActivity(){
   val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
    if(uri!=null){
     try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Throwable){}
-    fileUri=uri;fileName=uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
+    fileUri=uri;fileName=contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}?:uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
     fileStatus="Loading audio…";playing=false;processedPreviewReady=false;player?.release();player=null
     try{
      val mp=MediaPlayer()
@@ -114,7 +115,7 @@ class MainActivity:ComponentActivity(){
      Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};engine.stop();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
-     },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi})
+     },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi},{page=Page.FILES})
      Page.SETTINGS->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
      Page.EQUALIZER->EqualizerPage(p){p=it}
      Page.LIVE->Live(live,status,p,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};engine.stop();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
@@ -182,7 +183,7 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
  }
 }
-@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,recording:Boolean,hindiUi:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit,toggleRecord:()->Unit,toggleLanguage:()->Unit){
+@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,recording:Boolean,hindiUi:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit,toggleRecord:()->Unit,toggleLanguage:()->Unit,openFiles:()->Unit){
  val gold=Color(0xFFD5B66F); val cream=Color(0xFFF1E5C9); val ink=Color(0xFF17191E)
  Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
@@ -202,7 +203,7 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200).forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";else->"3200ms"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("MOD",p.mode==DelayMode.MODULATE,Modifier.weight(1f),!locked){mode(DelayMode.MODULATE)};Mode("ANALOG",p.mode==DelayMode.ANALOG,Modifier.weight(1f),!locked){mode(DelayMode.ANALOG)};Mode("HOLD ECHO",p.mode==DelayMode.HOLD,Modifier.weight(1f),!locked){mode(DelayMode.HOLD)}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Action(if(hindiUi)"TAAL TAP" else "TAP TEMPO",Modifier.weight(1f)){tap()};Action(if(recording){if(hindiUi)"ROK REC" else "STOP REC"}else "RECORD",Modifier.weight(1f)){toggleRecord()};Action(if(p.mode==DelayMode.HOLD){if(hindiUi)"LOOP ON" else "LOOP ON"}else "LOOP",Modifier.weight(1f)){mode(if(p.mode==DelayMode.HOLD)DelayMode.STANDARD else DelayMode.HOLD)};Action(if(hindiUi)"RESET" else "RESET",Modifier.weight(1f)){change(AudioParameters())}}
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Action(if(hindiUi)"LANGUAGE: HINDI" else "LANGUAGE: ENGLISH",Modifier.width(145.dp)){toggleLanguage()}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){Action("FILE UPLOAD",Modifier.weight(1f)){openFiles()};Action(if(hindiUi)"LANGUAGE: HINDI" else "LANGUAGE: ENGLISH",Modifier.weight(1.5f)){toggleLanguage()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()};Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=gold,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=9.sp)}
   }
