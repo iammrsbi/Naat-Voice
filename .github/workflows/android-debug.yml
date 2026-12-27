@@ -1,7 +1,7 @@
 name: Android Debug APK
 on:
   push:
-    branches: [development, fix/audio-routing-and-preview]
+    branches: [development, fix/audio-routing-and-preview, video-reference-rebuild]
   workflow_dispatch:
 concurrency:
   group: naatvoice-debug-build
