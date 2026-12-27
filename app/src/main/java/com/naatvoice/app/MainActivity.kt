@@ -103,7 +103,7 @@ class MainActivity:ComponentActivity(){
    }
   }
   LaunchedEffect(p){engine.update(p)}
-  LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(live&&!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};live=false};delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
+  LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(live&&!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};engine.stop();live=false};delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
   MaterialTheme(colorScheme=if(theme=="Classic Cream" || theme=="Ivory Silver") lightColorScheme(primary=Color(0xFF9A742F),background=if(theme=="Classic Cream") Color(0xFFF2E8D5) else Color(0xFFE8EDF0),surface=Color.White,onSurface=Color(0xFF24211B),onBackground=Color(0xFF24211B)) else darkColorScheme(primary=NEON,background=if(theme=="Emerald Gold") Color(0xFF071A16) else BG,surface=if(theme=="Emerald Gold") Color(0xFF122A23) else PANEL,onSurface=Color.White,onBackground=Color.White)){
