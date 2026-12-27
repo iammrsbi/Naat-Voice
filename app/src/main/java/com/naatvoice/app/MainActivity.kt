@@ -162,7 +162,7 @@ class MainActivity:ComponentActivity(){
   val outputs=am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
   val device=if(bt) {
    outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP}
-    ?: outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET}
+    ?: if(android.os.Build.VERSION.SDK_INT>=31) outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET} else null
     ?: outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO}
   } else {
    outputs.firstOrNull{it.type==android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER}
