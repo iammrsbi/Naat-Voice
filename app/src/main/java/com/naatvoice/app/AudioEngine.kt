@@ -1,6 +1,8 @@
 package com.naatvoice.app
 
 import android.media.*
+import android.content.Context
+import java.io.File
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.media.audiofx.AutomaticGainControl
@@ -21,6 +23,7 @@ class AudioEngine {
  private var input:AudioRecord?=null
  private var output:AudioTrack?=null
  private var thread:Thread?=null
+ private val liveRecorder=LiveWavRecorder()
  private var aec:AcousticEchoCanceler?=null
  private var ns:NoiseSuppressor?=null
  private var agc:AutomaticGainControl?=null
@@ -31,6 +34,8 @@ class AudioEngine {
  @Volatile private var bluetoothOutput=false
  @Volatile private var preferredOutputDevice:AudioDeviceInfo?=null
  fun update(value:AudioParameters){params=value}
+ fun startRecording(cacheDir:File):Boolean = if(running) liveRecorder.start(cacheDir) else false
+ fun stopRecording(context:Context):String = liveRecorder.stop(context)
  @Synchronized fun setOutputBluetooth(enabled:Boolean, device:AudioDeviceInfo?):Boolean {
   bluetoothOutput=enabled
   preferredOutputDevice=device
@@ -101,6 +106,7 @@ class AudioEngine {
     }
     inputPeak=inPeak;checkPeak=dspPeak.coerceAtMost(1f);outputPeak=outPeak
     var sent=0;val total=count*2
+    liveRecorder.append(dst,total)
     while(sent<total&&running){
      val n=track.write(dst,sent,total-sent,AudioTrack.WRITE_BLOCKING)
      if(n<0){lastError="Speaker write failed: $n";running=false;break}
@@ -114,7 +120,7 @@ class AudioEngine {
   }
  }
  @Synchronized fun stop(){
-  running=false;inputPeak=0f;checkPeak=0f;outputPeak=0f;try{input?.stop()}catch(_:Throwable){}
+  running=false;liveRecorder.cancel();inputPeak=0f;checkPeak=0f;outputPeak=0f;try{input?.stop()}catch(_:Throwable){}
   try{thread?.join(700)}catch(_:InterruptedException){Thread.currentThread().interrupt()}
   try{output?.pause();output?.flush();output?.stop()}catch(_:Throwable){}
   try{input?.release();output?.release()}catch(_:Throwable){}
