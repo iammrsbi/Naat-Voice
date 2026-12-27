@@ -75,6 +75,7 @@ class MainActivity:ComponentActivity(){
   var fileName by remember{mutableStateOf("No audio selected")}
   var fileStatus by remember{mutableStateOf("Choose an audio file")}
   var playing by remember{mutableStateOf(false)}
+  var processedPreviewReady by remember{mutableStateOf(false)}
   var duration by remember{mutableIntStateOf(0)}
   var position by remember{mutableIntStateOf(0)}
   var volume by remember{mutableFloatStateOf(1f)}
@@ -91,7 +92,7 @@ class MainActivity:ComponentActivity(){
    if(uri!=null){
     try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Throwable){}
     fileUri=uri;fileName=uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
-    fileStatus="Loading audio…";playing=false;player?.release();player=null
+    fileStatus="Loading audio…";playing=false;processedPreviewReady=false;player?.release();player=null
     try{
      val mp=MediaPlayer()
      mp.setDataSource(this@MainActivity,uri)
@@ -122,7 +123,10 @@ class MainActivity:ComponentActivity(){
       try {
        val mp=player
        if(mp!=null && playing){mp.pause();playing=false;fileStatus="Processed preview paused"}
-       else {
+       else if(mp!=null && processedPreviewReady){
+        if(position>=duration)try{mp.seekTo(0)}catch(_:Throwable){}
+        mp.start();playing=true;fileStatus="Playing processed preview"
+       } else {
         val source=fileUri
         if(source==null) fileStatus="Select an audio file first"
         else {
@@ -135,7 +139,7 @@ class MainActivity:ComponentActivity(){
             preview.setDataSource(result.removePrefix("PREVIEW_FILE:"))
             preview.setVolume(volume,volume)
             preview.isLooping=loop
-            preview.setOnPreparedListener{prepared->duration=prepared.duration.coerceAtLeast(0);position=0;prepared.start();playing=true;fileStatus="Playing processed preview"}
+            preview.setOnPreparedListener{prepared->duration=prepared.duration.coerceAtLeast(0);position=0;processedPreviewReady=true;prepared.start();playing=true;fileStatus="Playing processed preview"}
             preview.setOnCompletionListener{playing=false;position=0}
             preview.setOnErrorListener{_,what,extra->playing=false;fileStatus="Preview playback error $what/$extra";true}
             player=preview
