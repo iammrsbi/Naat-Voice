@@ -119,7 +119,7 @@ object WavExporter {
                 if (previewOnly) {
                     resultMessage = "PREVIEW_FILE:" + temp.absolutePath
                 } else {
-                val displayName = "DigitalDelayMAX-" + System.currentTimeMillis() + ".wav"
+                val displayName = "NaatVoice-" + System.currentTimeMillis() + ".wav"
                 if (Build.VERSION.SDK_INT >= 29) {
                     val values = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, displayName)
