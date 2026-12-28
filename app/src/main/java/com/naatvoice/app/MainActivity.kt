@@ -201,14 +201,13 @@ class MainActivity:ComponentActivity(){
   }
   Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF090A0E),RoundedCornerShape(22.dp)).padding(3.dp).background(gold,RoundedCornerShape(20.dp)).padding(3.dp).background(Color(0xFF080A10),RoundedCornerShape(18.dp)).padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("CHECK",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
-    Knob("FEEDBACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
-    Knob("TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),1f,3200f,locked){change(p.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))}
+    Knob("F.BACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
+    Knob("D.TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),12f,800f,locked){change(p.copy(delayMs=it.toInt().coerceIn(12,800)))}
+    Knob("MODE",when(p.mode){DelayMode.MS50->0f;DelayMode.MS200->1f;DelayMode.MS800->2f;DelayMode.HOLD->3f;else->2f},"S/M/L/H",Modifier.weight(1f),0f,3f,locked){v->mode(when(v.toInt().coerceIn(0,3)){0->DelayMode.MS50;1->DelayMode.MS200;2->DelayMode.MS800;else->DelayMode.HOLD})}
    }
-   Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(Color(0xFF6D85A5),Color(0xFF17263A),Color(0xFF05080D))),CircleShape).padding(6.dp).background(Color(0xFF111B2B),CircleShape),contentAlignment=Alignment.Center){
-    Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(hindiUi)"DERI MODE" else "DELAY MODE",color=gold,fontSize=9.sp,letterSpacing=1.sp);Text("${p.delayMs} ms",color=gold,fontSize=22.sp,fontWeight=FontWeight.Black);Text(if(hindiUi)"SET KARO" else "TAP TO SET",color=NEON,fontSize=8.sp,modifier=Modifier.clickable{tap()}.padding(4.dp))}
-   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("S. 50ms",color=Color.White,fontSize=7.sp);Text("M. 200ms",color=Color.White,fontSize=7.sp);Text("L. 800ms",color=Color.White,fontSize=7.sp);Text("HOLD",color=Color.White,fontSize=7.sp)}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf(DelayMode.MS50,DelayMode.MS200,DelayMode.MS800,DelayMode.MS3200).forEach{m->val label=when(m){DelayMode.MS50->"50ms";DelayMode.MS200->"200ms";DelayMode.MS800->"800ms";else->"3200ms"};Mode(label,p.mode==m,Modifier.weight(1f),!locked){mode(m)}}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("MOD",p.mode==DelayMode.MODULATE,Modifier.weight(1f),!locked){mode(DelayMode.MODULATE)};Mode("ANALOG",p.mode==DelayMode.ANALOG,Modifier.weight(1f),!locked){mode(DelayMode.ANALOG)};Mode("HOLD ECHO",p.mode==DelayMode.HOLD,Modifier.weight(1f),!locked){mode(DelayMode.HOLD)}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Action(if(hindiUi)"TAAL TAP" else "TAP TEMPO",Modifier.weight(1f)){tap()};Action(if(recording){if(hindiUi)"ROK REC" else "STOP REC"}else "RECORD",Modifier.weight(1f)){toggleRecord()};Action(if(p.mode==DelayMode.HOLD){if(hindiUi)"LOOP ON" else "LOOP ON"}else "LOOP",Modifier.weight(1f)){mode(if(p.mode==DelayMode.HOLD)DelayMode.STANDARD else DelayMode.HOLD)};Action(if(hindiUi)"RESET" else "RESET",Modifier.weight(1f)){change(AudioParameters())}}
