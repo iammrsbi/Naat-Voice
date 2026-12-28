@@ -23,6 +23,7 @@ import kotlin.math.sin
 import kotlin.math.atan2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -320,7 +321,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun Files(params:AudioParameters,name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit,change:(AudioParameters)->Unit){
- Column(Modifier.fillMaxWidth().padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
+ Column(Modifier.fillMaxWidth().padding(13.dp).verticalScroll(rememberScrollState())){Panel(Modifier.fillMaxWidth()){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
  Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
  Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
  Button(onClick=pick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263A52))){Text("CHOOSE AUDIO FILE",color=Color.White)}
