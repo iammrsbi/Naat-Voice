@@ -32,6 +32,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -199,10 +200,10 @@ class MainActivity:ComponentActivity(){
    Column { Text("BOSS DD-3 STYLE • DIGITAL DELAY",color=Color(0xFF008EB9),fontSize=8.sp,letterSpacing=1.2.sp,fontWeight=FontWeight.Bold);Text("NAAT VOICE",color=Color(0xFF27343C),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp) }
    Column(horizontalAlignment=Alignment.End){Text(if(live)"● LIVE" else "○ STANDBY",color=if(live)Color(0xFF43D8A8) else MUTED,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("REAL-TIME ECHO",color=MUTED,fontSize=8.sp)}
   }
-  Column(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(Color(0xFFE5E8EA),Color(0xFF9EA6AC),Color(0xFFDDE1E4))),RoundedCornerShape(16.dp)).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+  Column(Modifier.fillMaxWidth().weight(1f).shadow(18.dp,RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFFF7F9FA),Color(0xFFD6DADD),Color(0xFF9DA5AB),Color(0xFFE8EBED))),RoundedCornerShape(18.dp)).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
    Row(Modifier.fillMaxWidth().height(14.dp).padding(horizontal=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){MetalJack();Text("CHROME I/O JACKS",color=Color(0xFF58636B),fontSize=5.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);MetalJack()}
    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("← OUTPUT",color=Color(0xFF008EB9),fontSize=7.sp,fontWeight=FontWeight.Black);Text("DIGITAL DELAY  DD-3",color=Color(0xFF008EB9),fontSize=9.sp,fontWeight=FontWeight.Black);Text("INPUT ←  DIRECT OUT →",color=Color(0xFF008EB9),fontSize=6.sp,fontWeight=FontWeight.Black)}
-   Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF17191D),RoundedCornerShape(11.dp)).padding(horizontal=6.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+   Column(Modifier.fillMaxWidth().weight(1f).shadow(7.dp,RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Color(0xFF101113),Color(0xFF25282B),Color(0xFF17191B))),RoundedCornerShape(12.dp)).padding(horizontal=6.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).background(if(live)Color(0xFFE64B4B) else Color(0xFF632B30),CircleShape));Spacer(Modifier.width(4.dp));Text("CHECK",color=Color(0xFFE7DCC5),fontSize=7.sp,fontWeight=FontWeight.Black)};Text(if(live)"SIGNAL ACTIVE" else "READY",color=if(live)Color(0xFF49D9A1) else Color(0xFF9AA3AA),fontSize=7.sp,fontWeight=FontWeight.Bold)}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("LEVEL",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -220,7 +221,7 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()};Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=gold,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=9.sp)}
    }
-   Column(Modifier.fillMaxWidth().height(54.dp).background(Brush.verticalGradient(listOf(Color(0xFF3B4044),Color(0xFF202428))),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("B O S S",color=Color(0xFF111417),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=4.sp);Text("DIGITAL DELAY • FOOTSWITCH PAD",color=Color(0xFF9CA4AA),fontSize=6.sp,letterSpacing=1.sp)}
+   Column(Modifier.fillMaxWidth().height(54.dp).shadow(8.dp,RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(Color(0xFF454B50),Color(0xFF24282C),Color(0xFF111416))),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("B O S S",color=Color(0xFF111417),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=4.sp);Text("DIGITAL DELAY • FOOTSWITCH PAD",color=Color(0xFF9CA4AA),fontSize=6.sp,letterSpacing=1.sp)}
    Box(Modifier.fillMaxWidth().height(15.dp),contentAlignment=Alignment.Center){Box(Modifier.size(13.dp).background(Brush.radialGradient(listOf(Color(0xFFF8FBFC),Color(0xFF78838A),Color(0xFF343B40))),CircleShape),contentAlignment=Alignment.Center){Box(Modifier.size(5.dp).background(Color(0xFF4A5359),CircleShape))}}
   }
   Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(40.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=12.sp,fontWeight=FontWeight.Black)}
@@ -329,7 +330,7 @@ class MainActivity:ComponentActivity(){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
  Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
   Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
-  Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).pointerInput(disabled,min,max){
+  Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max){
    if(!disabled) {
     var dragFraction=fraction
     detectDragGestures{change,drag->
@@ -347,12 +348,13 @@ class MainActivity:ComponentActivity(){
     }
     drawCircle(Brush.sweepGradient(listOf(Color(0xFF111417),Color(0xFF737A80),Color(0xFF171A1D),Color(0xFF555D63),Color(0xFF111417))),r*.73f,c)
     drawCircle(Color(0xFF050607),r*.68f,c)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF6DEBFF),Color(0xFF00BDEB),Color(0xFF0086B5)),Offset(c.x-r*.18f,c.y-r*.23f),r*.76f),r*.62f,c)
-    drawCircle(Color(0xFF8DEEFF),r*.62f,c,style=Stroke(1.dp.toPx()))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF42D9FF),Color(0xFF0095D9),Color(0xFF006A9E)),Offset(c.x-r*.22f,c.y-r*.28f),r*.82f),r*.62f,c)
+    drawCircle(Color(0xFFB8F2FF).copy(alpha=.9f),r*.62f,c,style=Stroke(1.5.dp.toPx()))
+    drawCircle(Color.White.copy(alpha=.22f),r*.17f,Offset(c.x-r*.23f,c.y-r*.31f))
     val angle=Math.toRadians(-90.0+(fraction-.5f)*250.0)
     val x=c.x+cos(angle).toFloat()*r*.43f;val y=c.y+sin(angle).toFloat()*r*.43f
-    drawLine(Color(0xFF003B50),Offset(c.x+cos(angle).toFloat()*r*.12f,c.y+sin(angle).toFloat()*r*.12f),Offset(x,y),strokeWidth=4.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-    drawLine(Color(0xFFF3FCFF),Offset(c.x+cos(angle).toFloat()*r*.15f,c.y+sin(angle).toFloat()*r*.15f),Offset(x,y),strokeWidth=1.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(Color(0xFF05090C),Offset(c.x+cos(angle).toFloat()*r*.13f,c.y+sin(angle).toFloat()*r*.13f),Offset(x,y),strokeWidth=5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(Color(0xFF53636A),Offset(c.x+cos(angle).toFloat()*r*.15f,c.y+sin(angle).toFloat()*r*.15f),Offset(x,y),strokeWidth=1.1.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
     drawCircle(Color(0xFF004B63),r*.055f,c)
     repeat(11){i->val tick=Math.toRadians(-140.0+i*28.0);val ri=r*.84f;val ro=r*.90f
      drawLine(Color.White.copy(alpha=.9f),Offset(c.x+cos(tick).toFloat()*ri,c.y+sin(tick).toFloat()*ri),Offset(c.x+cos(tick).toFloat()*ro,c.y+sin(tick).toFloat()*ro),strokeWidth=.8.dp.toPx())
