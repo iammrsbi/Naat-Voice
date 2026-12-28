@@ -121,17 +121,17 @@ class MainActivity:ComponentActivity(){
   DisposableEffect(Unit){onDispose{stopAudio();player?.release();player=null}}
   MaterialTheme(colorScheme=if(theme=="Classic Cream" || theme=="Ivory Silver") lightColorScheme(primary=Color(0xFF9A742F),background=if(theme=="Classic Cream") Color(0xFFF2E8D5) else Color(0xFFE8EDF0),surface=Color.White,onSurface=Color(0xFF24211B),onBackground=Color(0xFF24211B)) else darkColorScheme(primary=NEON,background=if(theme=="Emerald Gold") Color(0xFF071A16) else BG,surface=if(theme=="Emerald Gold") Color(0xFF122A23) else PANEL,onSurface=Color.White,onBackground=Color.White)){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
-    Header(live,route){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
+    Header(live,route,hindiUi){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
      Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi},{page=Page.FILES})
-     Page.SETTINGS->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
-     Page.EQUALIZER->EqualizerPage(p){p=it}
-     Page.LIVE->Live(live,status,p,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
-     Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
-     Page.FILES->Files(p,fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch("audio/*")},{
+     Page.SETTINGS->Fx(p,theme,hindiUi,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
+     Page.EQUALIZER->EqualizerPage(p,hindiUi){p=it}
+     Page.LIVE->Live(live,status,p,hindiUi,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
+     Page.PRESETS->PresetPage(selectedPreset,hindiUi){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
+     Page.FILES->Files(p,fileName,fileStatus,playing,duration,position,volume,loop,hindiUi,{picker.launch("audio/*")},{
       try {
        val mp=player
        if(mp!=null && playing){mp.pause();playing=false;fileStatus="Processed preview paused"}
@@ -164,7 +164,7 @@ class MainActivity:ComponentActivity(){
       } catch(t:Throwable){playing=false;fileStatus=t.message?:"Processed preview failed"}
      },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}}, { val uri=fileUri; if(uri==null) fileStatus="Select an audio file first" else { fileStatus="Exporting processed WAV…"; WavExporter.export(this@MainActivity,uri,p){fileStatus=it} } }, {try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0},{p=it})
     }
-    Nav(page){page=it}
+    Nav(page,hindiUi){page=it}
    }
   }
  }
@@ -199,7 +199,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun Meter(label:String,level:Float,modifier:Modifier){Column(modifier){Text(label,color=Color(0xFFE7B94D),fontSize=8.sp,fontWeight=FontWeight.Bold);LinearProgressIndicator(progress={level.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(6.dp),color=if(level>.88f)Color(0xFFFF5252) else Color(0xFF37D6A5),trackColor=Color(0xFF26364B));Text("%d%%".format((level.coerceIn(0f,1f)*100).toInt()),color=Color(0xFFB7C6D9),fontSize=7.sp)}}
-@Composable private fun Header(live:Boolean,route:String,onRoute:()->Unit){
+@Composable private fun Header(live:Boolean,route:String,hindiUi:Boolean,onRoute:()->Unit){
  Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
   Column(Modifier.weight(1f)){Text("NAAT VOICE",color=MaterialTheme.colorScheme.onSurface,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp);Text("MAIN DELAY PEDAL",color=NEON,fontSize=9.sp,letterSpacing=1.sp)}
   Box(Modifier.size(9.dp).background(if(live)NEON else MUTED,CircleShape));Spacer(Modifier.width(5.dp));Text(if(live)"MIC ON" else "MIC OFF",color=if(live)Color(0xFF39E58C) else Color(0xFFFF6677),fontSize=11.sp,fontWeight=FontWeight.Black)
@@ -251,28 +251,28 @@ class MainActivity:ComponentActivity(){
   Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(40.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live){if(hindiUi)"माइक बंद करें" else "STOP LIVE MIC"}else{if(hindiUi)"लाइव माइक शुरू करें" else "START LIVE MIC"},fontSize=12.sp,fontWeight=FontWeight.Black)}
  }
 }
-@Composable private fun Live(live:Boolean,status:String,p:AudioParameters,start:()->Unit,change:(AudioParameters)->Unit){
+@Composable private fun Live(live:Boolean,status:String,p:AudioParameters,hindiUi:Boolean,start:()->Unit,change:(AudioParameters)->Unit){
  Column(Modifier.fillMaxWidth().padding(13.dp)){Panel(Modifier.fillMaxSize()){
   Column(Modifier.fillMaxSize().padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally){
-   Text("LIVE MICROPHONE",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Black)
+   Text(if(hindiUi)"लाइव माइक्रोफोन" else "LIVE MICROPHONE",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Black)
    Spacer(Modifier.height(12.dp));Box(Modifier.size(94.dp).background(if(live)Color(0xFF123C3B) else Color(0xFF202C3C),CircleShape),contentAlignment=Alignment.Center){Text(if(live)"MIC ON" else "MIC OFF",color=if(live)NEON else MUTED,fontWeight=FontWeight.Black)}
    Text(status,color=if(live)NEON else MUTED,fontSize=10.sp);Spacer(Modifier.height(10.dp))
-   Button(onClick=start,modifier=Modifier.fillMaxWidth().height(48.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else NEON,contentColor=if(live)Color.White else BG)){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontWeight=FontWeight.Black)}
+   Button(onClick=start,modifier=Modifier.fillMaxWidth().height(48.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else NEON,contentColor=if(live)Color.White else BG)){Text(if(live){if(hindiUi)"लाइव माइक बंद करें" else "STOP LIVE MIC"}else{if(hindiUi)"लाइव माइक शुरू करें" else "START LIVE MIC"},fontWeight=FontWeight.Black)}
    Spacer(Modifier.height(12.dp))
-   Setting("MASTER GAIN",p.masterGain,0f,1.5f,"%.2fx".format(p.masterGain)){change(p.copy(masterGain=it))}
-   Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
-   Setting("REVERB DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
-   Toggle("NOISE REDUCTION (DEVICE SUPPORTED)",p.noiseReduction){change(p.copy(noiseReduction=it))}
-   Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
-   Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
-   Text("AEC and Noise Suppressor activate when supported by the phone. Headphones reduce speaker feedback.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
+   Setting(if(hindiUi)"मास्टर गेन" else "MASTER GAIN",p.masterGain,0f,1.5f,"%.2fx".format(p.masterGain)){change(p.copy(masterGain=it))}
+   Setting(if(hindiUi)"रीवर्ब मिक्स" else "REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
+   Setting(if(hindiUi)"रीवर्ब अवधि" else "REVERB DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
+   Toggle(if(hindiUi)"नॉइज़ कम करें (फोन सपोर्ट)" else "NOISE REDUCTION (DEVICE SUPPORTED)",p.noiseReduction){change(p.copy(noiseReduction=it))}
+   Toggle(if(hindiUi)"नॉइज़ गेट" else "NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
+   Toggle(if(hindiUi)"कंप्रेसर" else "COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
+   Text(if(hindiUi)"AEC और नॉइज़ सप्रेसर फोन सपोर्ट होने पर काम करते हैं। हेडफोन से स्पीकर फीडबैक कम होता है।" else "AEC and Noise Suppressor activate when supported by the phone. Headphones reduce speaker feedback.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
   }
  }}
 }
-@Composable private fun Fx(p:AudioParameters,theme:String,change:(AudioParameters)->Unit,setTheme:(String)->Unit){
+@Composable private fun Fx(p:AudioParameters,theme:String,hindiUi:Boolean,change:(AudioParameters)->Unit,setTheme:(String)->Unit){
  Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(12.dp)){
-   Text("5-BAND GRAPHIC EQ",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp);Text("Gain −12 dB to +12 dB",color=MUTED,fontSize=9.sp)
+   Text(if(hindiUi)"5-बैंड ग्राफिक EQ" else "5-BAND GRAPHIC EQ",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp);Text(if(hindiUi)"गेन −12 dB से +12 dB" else "Gain −12 dB to +12 dB",color=MUTED,fontSize=9.sp)
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
     listOf("NAAT VOICE","FLAT","BASS BOOST","CLEAR VOCAL").forEach { preset ->
      Mode(preset,false,Modifier.weight(1f),true) {
@@ -289,15 +289,15 @@ class MainActivity:ComponentActivity(){
    val names=listOf("80 Hz","250 Hz","1 kHz","4 kHz","10 kHz")
    Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp)){names.forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f".format(p.eq[i]),color=NEON,fontSize=10.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=8.sp)}}}
    Divider(color=Color(0xFF2C3B4E));Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
-   Setting("ROOM SIZE",p.reverbSize,0f,1f,"%.0f%%".format(p.reverbSize*100)){change(p.copy(reverbSize=it))}
-   Setting("DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
+   Setting(if(hindiUi)"रूम साइज" else "ROOM SIZE",p.reverbSize,0f,1f,"%.0f%%".format(p.reverbSize*100)){change(p.copy(reverbSize=it))}
+   Setting(if(hindiUi)"डिके" else "DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
    Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))};Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))
    }
   }}
   Panel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("THEME",color=MUTED,fontSize=9.sp);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Classic Cream","Emerald Gold","Midnight Black","Ivory Silver").forEach{Mode(it,theme==it,Modifier.weight(1f),true){setTheme(it)}}}}}
  }
 }
-@Composable private fun PresetPage(selected:String,apply:(Preset)->Unit){
+@Composable private fun PresetPage(selected:String,hindiUi:Boolean,apply:(Preset)->Unit){
  var query by remember { mutableStateOf("") }
  var filter by remember { mutableStateOf("All") }
  val visible = presets.filter { pr ->
@@ -312,10 +312,10 @@ class MainActivity:ComponentActivity(){
   matchesText && matchesGroup
  }
  Column(Modifier.fillMaxWidth().padding(horizontal=13.dp)) {
-  Text("PRESET RACK • ${presets.size} READY-MADE",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp)
-  Text("Search and apply a sound setup.",color=MUTED,fontSize=9.sp)
+  Text(if(hindiUi)"प्रीसेट • ${presets.size} तैयार सेटअप" else "PRESET RACK • ${presets.size} READY-MADE",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp)
+  Text(if(hindiUi)"साउंड सेटअप खोजें और लागू करें।" else "Search and apply a sound setup.",color=MUTED,fontSize=9.sp)
   Spacer(Modifier.height(7.dp))
-  OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search kalam or preset name…",fontSize=11.sp)},textStyle=MaterialTheme.typography.bodySmall)
+  OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text(if(hindiUi)"कलाम या प्रीसेट खोजें…" else "Search kalam or preset name…",fontSize=11.sp)},textStyle=MaterialTheme.typography.bodySmall)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
    listOf("All","Naat","Qasida","Studio FX").forEach { item ->
     Mode(item,filter==item,Modifier.weight(1f),true){filter=item}
@@ -329,27 +329,27 @@ class MainActivity:ComponentActivity(){
       Text(pr.name,color=if(selected==pr.name)NEON else Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp)
       Text(pr.delay.toString()+" ms • FB "+(pr.feedback*100).toInt()+"% • Reverb "+(pr.reverb*100).toInt()+"%",color=MUTED,fontSize=9.sp)
      }
-     Text("APPLY",color=NEON,fontSize=9.sp)
+     Text(if(hindiUi)"लागू करें" else "APPLY",color=NEON,fontSize=9.sp)
     }
    }
-   if(visible.isEmpty()) item { Text("No matching presets",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
+   if(visible.isEmpty()) item { Text(if(hindiUi)"कोई प्रीसेट नहीं मिला" else "No matching presets",color=MUTED,fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
   }
  }
 }
-@Composable private fun Files(params:AudioParameters,name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit,change:(AudioParameters)->Unit){
+@Composable private fun Files(params:AudioParameters,name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,hindiUi:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit,change:(AudioParameters)->Unit){
  Column(Modifier.fillMaxWidth().padding(13.dp).verticalScroll(rememberScrollState())){Panel(Modifier.fillMaxWidth()){Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
- Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
+ Text(if(hindiUi)"फाइल इको" else "FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
  Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
- Button(onClick=pick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263A52))){Text("CHOOSE AUDIO FILE",color=Color.White)}
+ Button(onClick=pick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263A52))){Text(if(hindiUi)"ऑडियो फाइल चुनें" else "CHOOSE AUDIO FILE",color=Color.White)}
  Slider(value=position.toFloat().coerceIn(0f,duration.coerceAtLeast(1).toFloat()),onValueChange={seek(it.toInt())},valueRange=0f..duration.coerceAtLeast(1).toFloat())
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clock(position),color=MUTED,fontSize=9.sp);Text(clock(duration),color=MUTED,fontSize=9.sp)}
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Button(onClick=play,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(playing)"PAUSE" else "PLAY")};OutlinedButton(onClick=stop,modifier=Modifier.weight(1f)){Text("STOP",color=Color.White)}}
- Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume);Divider(color=Color(0xFF34445A));Text("AUDIO EFFECTS • CHANGE AND RE-PREVIEW",color=NEON,fontSize=10.sp,fontWeight=FontWeight.Black);Setting("DELAY TIME",params.delayMs.toFloat(),50f,3200f,"${params.delayMs} ms"){change(params.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))};Setting("ECHO MIX",params.echoMix,0f,1f,"%.0f%%".format(params.echoMix*100)){change(params.copy(echoMix=it))};Setting("FEEDBACK",params.feedback,0f,.88f,"%.0f%%".format(params.feedback*100)){change(params.copy(feedback=it))};Setting("REVERB MIX",params.reverbMix,0f,1f,"%.0f%%".format(params.reverbMix*100)){change(params.copy(reverbMix=it))};Setting("REVERB DECAY",params.reverbDecay,.5f,8f,"%.1f sec".format(params.reverbDecay)){change(params.copy(reverbDecay=it))};Toggle("PING-PONG STEREO",params.pingPong){change(params.copy(pingPong=it))};Text("Effect changes apply to the next processed preview and WAV export.",color=MUTED,fontSize=8.sp,textAlign=TextAlign.Center);Button(onClick=export,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text("EXPORT EFFECTS AS WAV",fontWeight=FontWeight.Black)}
- Text("MP3 / WAV / M4A import, playback and effect-processed stereo WAV export.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Button(onClick=play,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(playing){if(hindiUi)"रोकें" else "PAUSE"}else{if(hindiUi)"चलाएं" else "PLAY"})};OutlinedButton(onClick=stop,modifier=Modifier.weight(1f)){Text(if(hindiUi)"बंद करें" else "STOP",color=Color.White)}}
+ Toggle(if(hindiUi)"लूप प्लेबैक" else "LOOP PLAYBACK",loop,setLoop);Setting(if(hindiUi)"ट्रैक वॉल्यूम" else "TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume);Divider(color=Color(0xFF34445A));Text(if(hindiUi)"ऑडियो इफेक्ट • बदलें और फिर सुनें" else "AUDIO EFFECTS • CHANGE AND RE-PREVIEW",color=NEON,fontSize=10.sp,fontWeight=FontWeight.Black);Setting(if(hindiUi)"डिले टाइम" else "DELAY TIME",params.delayMs.toFloat(),50f,3200f,"${params.delayMs} ms"){change(params.copy(delayMs=it.toInt(),mode=DelayMode.STANDARD))};Setting(if(hindiUi)"इको मिक्स" else "ECHO MIX",params.echoMix,0f,1f,"%.0f%%".format(params.echoMix*100)){change(params.copy(echoMix=it))};Setting(if(hindiUi)"फीडबैक" else "FEEDBACK",params.feedback,0f,.88f,"%.0f%%".format(params.feedback*100)){change(params.copy(feedback=it))};Setting("REVERB MIX",params.reverbMix,0f,1f,"%.0f%%".format(params.reverbMix*100)){change(params.copy(reverbMix=it))};Setting("REVERB DECAY",params.reverbDecay,.5f,8f,"%.1f sec".format(params.reverbDecay)){change(params.copy(reverbDecay=it))};Toggle("PING-PONG STEREO",params.pingPong){change(params.copy(pingPong=it))};Text(if(hindiUi)"इफेक्ट में बदलाव अगली प्रीव्यू और WAV एक्सपोर्ट पर लागू होंगे।" else "Effect changes apply to the next processed preview and WAV export.",color=MUTED,fontSize=8.sp,textAlign=TextAlign.Center);Button(onClick=export,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(hindiUi)"इफेक्ट WAV में एक्सपोर्ट करें" else "EXPORT EFFECTS AS WAV",fontWeight=FontWeight.Black)}
+ Text(if(hindiUi)"MP3 / WAV / M4A इम्पोर्ट, प्लेबैक और इफेक्ट वाला स्टीरियो WAV एक्सपोर्ट।" else "MP3 / WAV / M4A import, playback and effect-processed stereo WAV export.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
  }}}
 }
-@Composable private fun Nav(page:Page,select:(Page)->Unit){val tabs=listOf(Page.PEDAL to "PEDAL",Page.LIVE to "LIVE MIC",Page.FILES to "FILE ECHO",Page.PRESETS to "PRESETS",Page.EQUALIZER to "EQ",Page.SETTINGS to "SETTINGS");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(3.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(7.dp)).clickable{select(p)}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=7.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}}}
-@Composable private fun EqualizerPage(p:AudioParameters,change:(AudioParameters)->Unit){Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(14.dp)){Text("5-BAND EQUALIZER",color=Color(0xFFD5B66F),fontSize=17.sp,fontWeight=FontWeight.Black);Text("80 Hz • 250 Hz • 1 kHz • 4 kHz • 10 kHz",color=MUTED,fontSize=9.sp);Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("80","250","1k","4k","10k").forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f dB".format(p.eq[i]),color=NEON,fontSize=9.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=9.sp)}}}}}}}
+@Composable private fun Nav(page:Page,hindiUi:Boolean,select:(Page)->Unit){val tabs=listOf(Page.PEDAL to if(hindiUi)"पेडल" else "PEDAL",Page.LIVE to if(hindiUi)"लाइव माइक" else "LIVE MIC",Page.FILES to if(hindiUi)"फाइल इको" else "FILE ECHO",Page.PRESETS to if(hindiUi)"प्रीसेट" else "PRESETS",Page.EQUALIZER to "EQ",Page.SETTINGS to if(hindiUi)"सेटिंग्स" else "SETTINGS");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(3.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(7.dp)).clickable{select(p)}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=7.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}}}
+@Composable private fun EqualizerPage(p:AudioParameters,hindiUi:Boolean,change:(AudioParameters)->Unit){Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(14.dp)){Text(if(hindiUi)"5-बैंड इक्वलाइज़र" else "5-BAND EQUALIZER",color=Color(0xFFD5B66F),fontSize=17.sp,fontWeight=FontWeight.Black);Text("80 Hz • 250 Hz • 1 kHz • 4 kHz • 10 kHz",color=MUTED,fontSize=9.sp);Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("80","250","1k","4k","10k").forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f dB".format(p.eq[i]),color=NEON,fontSize=9.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=9.sp)}}}}}}}
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
 @Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
