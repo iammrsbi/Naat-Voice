@@ -328,17 +328,20 @@ class MainActivity:ComponentActivity(){
  Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
   Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
   Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).pointerInput(disabled,min,max){
-   if(!disabled) detectDragGestures{change,drag->
-    change.consume()
-    val next=(fraction-drag.y/180f-drag.x/360f).coerceIn(0f,1f)
-    onValue(min+(max-min)*next)
+   if(!disabled) {
+    var dragFraction=fraction
+    detectDragGestures{change,drag->
+     change.consume()
+     dragFraction=(dragFraction-drag.y/180f-drag.x/360f).coerceIn(0f,1f)
+     onValue(min+(max-min)*dragFraction)
+    }
    }
   },contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
     val c=center;val r=size.minDimension*.47f
-    drawCircle(Color(0xFF050607),r,c)
-    repeat(40){i->val angle=Math.toRadians(i*9.0);val inner=r*.67f;val outer=r*.98f
-     drawLine(if(i%2==0)Color(0xFF8A9298) else Color(0xFF252A2F),Offset(c.x+cos(angle).toFloat()*inner,c.y+sin(angle).toFloat()*inner),Offset(c.x+cos(angle).toFloat()*outer,c.y+sin(angle).toFloat()*outer),strokeWidth=if(i%2==0)1.1.dp.toPx() else .7.dp.toPx())
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF343A3F),Color(0xFF080A0C),Color(0xFF020304)),c,r),r,c)
+    repeat(48){i->val angle=Math.toRadians(i*7.5);val inner=r*.69f;val outer=r*.98f
+     drawLine(if(i%2==0)Color(0xFF9BA4AA) else Color(0xFF111518),Offset(c.x+cos(angle).toFloat()*inner,c.y+sin(angle).toFloat()*inner),Offset(c.x+cos(angle).toFloat()*outer,c.y+sin(angle).toFloat()*outer),strokeWidth=if(i%2==0)1.25.dp.toPx() else .8.dp.toPx())
     }
     drawCircle(Brush.sweepGradient(listOf(Color(0xFF111417),Color(0xFF737A80),Color(0xFF171A1D),Color(0xFF555D63),Color(0xFF111417))),r*.73f,c)
     drawCircle(Color(0xFF050607),r*.68f,c)
@@ -346,8 +349,8 @@ class MainActivity:ComponentActivity(){
     drawCircle(Color(0xFF8DEEFF),r*.62f,c,style=Stroke(1.dp.toPx()))
     val angle=Math.toRadians(-90.0+(fraction-.5f)*250.0)
     val x=c.x+cos(angle).toFloat()*r*.43f;val y=c.y+sin(angle).toFloat()*r*.43f
-    drawLine(Color(0xFF00475E),Offset(c.x+cos(angle).toFloat()*r*.12f,c.y+sin(angle).toFloat()*r*.12f),Offset(x,y),strokeWidth=4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-    drawLine(Color(0xFF071216),Offset(c.x+cos(angle).toFloat()*r*.13f,c.y+sin(angle).toFloat()*r*.13f),Offset(x,y),strokeWidth=1.7.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(Color(0xFF003B50),Offset(c.x+cos(angle).toFloat()*r*.12f,c.y+sin(angle).toFloat()*r*.12f),Offset(x,y),strokeWidth=4.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(Color(0xFFF3FCFF),Offset(c.x+cos(angle).toFloat()*r*.15f,c.y+sin(angle).toFloat()*r*.15f),Offset(x,y),strokeWidth=1.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
     drawCircle(Color(0xFF004B63),r*.055f,c)
     repeat(11){i->val tick=Math.toRadians(-140.0+i*28.0);val ri=r*.84f;val ro=r*.90f
      drawLine(Color.White.copy(alpha=.9f),Offset(c.x+cos(tick).toFloat()*ri,c.y+sin(tick).toFloat()*ri),Offset(c.x+cos(tick).toFloat()*ro,c.y+sin(tick).toFloat()*ro),strokeWidth=.8.dp.toPx())
