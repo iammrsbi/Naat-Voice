@@ -319,71 +319,37 @@ class MainActivity:ComponentActivity(){
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
 @Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
- val accent=when(label){"E.LEVEL"->Color(0xFF48D98A);"FEEDBACK"->Color(0xFF35B9F2);else->Color(0xFFE8B84F)}
- Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+ Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+  Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
   Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).pointerInput(disabled,min,max){
-   if(!disabled) detectDragGestures{change,_->
+   if(!disabled) detectDragGestures{change,drag->
     change.consume()
-    val cx=size.width/2f;val cy=size.height/2f
-    val angle=Math.toDegrees(kotlin.math.atan2((change.position.y-cy).toDouble(),(change.position.x-cx).toDouble()))
-    val normalized=((angle-135.0+360.0)%360.0/270.0).coerceIn(0.0,1.0)
-    onValue((min+(max-min)*normalized).toFloat())
+    val next=(fraction-drag.y/180f-drag.x/360f).coerceIn(0f,1f)
+    onValue(min+(max-min)*next)
    }
   },contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
     val c=center;val r=size.minDimension*.47f
-    // Machined outer chassis and polished metal bezel
-    drawCircle(Color(0xFF030508),r*1.02f,c)
-    drawCircle(Brush.sweepGradient(listOf(Color(0xFF202B38),Color(0xFFD7DDE1),Color(0xFF596675),Color(0xFFF2E8D2),Color(0xFF263341),Color(0xFF202B38))),r*.99f,c)
-    drawCircle(Color(0xFF111923),r*.91f,c)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF667789),Color(0xFF293746),Color(0xFF101720)),c,r*.92f),r*.88f,c)
-    // Fine knurling around the metal rim
-    repeat(72){i->
-     val a=Math.toRadians(i*5.0);val inner=r*.91f;val outer=r*.985f
-     drawLine(if(i%3==0)Color(0xFFE3D6B7) else Color(0xFF788695),
-      Offset(c.x+cos(a).toFloat()*inner,c.y+sin(a).toFloat()*inner),
-      Offset(c.x+cos(a).toFloat()*outer,c.y+sin(a).toFloat()*outer),
-      strokeWidth=if(i%3==0)1.25.dp.toPx() else .65.dp.toPx())
+    drawCircle(Color(0xFF050607),r,c)
+    repeat(40){i->val angle=Math.toRadians(i*9.0);val inner=r*.67f;val outer=r*.98f
+     drawLine(if(i%2==0)Color(0xFF8A9298) else Color(0xFF252A2F),Offset(c.x+cos(angle).toFloat()*inner,c.y+sin(angle).toFloat()*inner),Offset(c.x+cos(angle).toFloat()*outer,c.y+sin(angle).toFloat()*outer),strokeWidth=if(i%2==0)1.1.dp.toPx() else .7.dp.toPx())
     }
-    // Illuminated position scale and engraved graduations
-    drawArc(Color(0xFF263443),135f,270f,false,Offset(c.x-r*.78f,c.y-r*.78f),Size(r*1.56f,r*1.56f),style=Stroke(4.dp.toPx()))
-    drawArc(accent,135f,270f*fraction,false,Offset(c.x-r*.78f,c.y-r*.78f),Size(r*1.56f,r*1.56f),style=Stroke(4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round))
-    repeat(31){i->
-     val a=Math.toRadians(135.0+i*9.0)
-     val major=i%5==0
-     val ri=r*(if(major).78f else .81f);val ro=r*(if(major).88f else .85f)
-     drawLine(if(major)Color(0xFFFFE8B1) else Color(0xFFB3C0CB),
-      Offset(c.x+cos(a).toFloat()*ri,c.y+sin(a).toFloat()*ri),
-      Offset(c.x+cos(a).toFloat()*ro,c.y+sin(a).toFloat()*ro),
-      strokeWidth=if(major)1.6.dp.toPx() else .8.dp.toPx())
+    drawCircle(Brush.sweepGradient(listOf(Color(0xFF111417),Color(0xFF737A80),Color(0xFF171A1D),Color(0xFF555D63),Color(0xFF111417))),r*.73f,c)
+    drawCircle(Color(0xFF050607),r*.68f,c)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF6DEBFF),Color(0xFF00BDEB),Color(0xFF0086B5)),Offset(c.x-r*.18f,c.y-r*.23f),r*.76f),r*.62f,c)
+    drawCircle(Color(0xFF8DEEFF),r*.62f,c,style=Stroke(1.dp.toPx()))
+    val angle=Math.toRadians(-90.0+(fraction-.5f)*250.0)
+    val x=c.x+cos(angle).toFloat()*r*.43f;val y=c.y+sin(angle).toFloat()*r*.43f
+    drawLine(Color(0xFF00475E),Offset(c.x+cos(angle).toFloat()*r*.12f,c.y+sin(angle).toFloat()*r*.12f),Offset(x,y),strokeWidth=4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawLine(Color(0xFF071216),Offset(c.x+cos(angle).toFloat()*r*.13f,c.y+sin(angle).toFloat()*r*.13f),Offset(x,y),strokeWidth=1.7.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+    drawCircle(Color(0xFF004B63),r*.055f,c)
+    repeat(11){i->val tick=Math.toRadians(-140.0+i*28.0);val ri=r*.84f;val ro=r*.90f
+     drawLine(Color.White.copy(alpha=.9f),Offset(c.x+cos(tick).toFloat()*ri,c.y+sin(tick).toFloat()*ri),Offset(c.x+cos(tick).toFloat()*ro,c.y+sin(tick).toFloat()*ro),strokeWidth=.8.dp.toPx())
     }
-    // Four tiny recessed faceplate screws
-    for(deg in listOf(45.0,135.0,225.0,315.0)){
-     val a=Math.toRadians(deg);val x=c.x+cos(a).toFloat()*r*.94f;val y=c.y+sin(a).toFloat()*r*.94f
-     drawCircle(Color(0xFF080D13),2.2.dp.toPx(),Offset(x,y))
-     drawLine(Color(0xFFB9C2CA),Offset(x-1.dp.toPx(),y),Offset(x+1.dp.toPx(),y),strokeWidth=.6.dp.toPx())
-    }
-    // Deeply bevelled rotary cap
-    drawCircle(Color(0xFF05080C),r*.72f,Offset(c.x,c.y+r*.025f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF8393A2),Color(0xFF3C4A59),Color(0xFF18222D),Color(0xFF080E15)),Offset(c.x-r*.24f,c.y-r*.28f),r*.88f),r*.70f,c)
-    drawCircle(Color(0xFF9CA9B5),r*.69f,c,style=Stroke(1.dp.toPx()))
-    drawCircle(Brush.linearGradient(listOf(Color(0xFFB9C5CE),Color(0xFF263440),Color(0xFF111A24))),r*.60f,c,style=Stroke(1.dp.toPx()))
-    // Highlighted pointer on the rotating cap
-    val a=Math.toRadians(135.0+270.0*fraction)
-    val px=c.x+cos(a).toFloat()*r*.51f;val py=c.y+sin(a).toFloat()*r*.51f
-    drawLine(Color(0xFF080C11),Offset(c.x,c.y),Offset(px,py),strokeWidth=6.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-    drawLine(Color(0xFFFFF1C9),Offset(c.x,c.y),Offset(px,py),strokeWidth=2.5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-    drawCircle(Color(0xFF0A1119),r*.105f,c)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFE7EDF0),Color(0xFF596775),Color(0xFF151D26)),Offset(c.x-r*.03f,c.y-r*.04f),r*.14f),r*.085f,c)
-    drawCircle(accent,r*.035f,Offset(px,py))
-   }
-   Column(horizontalAlignment=Alignment.CenterHorizontally){
-    Text(value.toInt().toString(),color=Color(0xFFFFF5DC),fontSize=17.sp,fontWeight=FontWeight.Black)
-    Text(unit.trim(),color=Color(0xFFD2DCE4),fontSize=7.sp,fontWeight=FontWeight.Bold)
    }
   }
-  Text(label,color=Color(0xFFF5E8C8),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
-  Text(if(disabled)"LOCKED" else "ROTATE TO ADJUST",color=accent,fontSize=6.sp,letterSpacing=.45.sp)
+  Text(if(unit.trim().isEmpty())value.toInt().toString() else "${value.toInt()} ${unit.trim()}",color=Color(0xFFE7E9EA),fontSize=6.sp,fontWeight=FontWeight.Bold)
+  if(disabled)Text("LOCKED",color=Color(0xFFFF7474),fontSize=5.sp)
  }
 }
 @Composable private fun Mode(label:String,selected:Boolean,modifier:Modifier,enabled:Boolean,onClick:()->Unit){Box(modifier.height(38.dp).background(if(selected)NEON else Color(0xFF25364C),RoundedCornerShape(8.dp)).clickable(enabled=enabled,onClick=onClick),contentAlignment=Alignment.Center){Text(label,color=if(selected)BG else Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}
