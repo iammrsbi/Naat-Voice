@@ -99,9 +99,8 @@ class MainActivity:ComponentActivity(){
    if(ok){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
   }
   val btPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok){route="BT CONNECT";routeOutput(true){status=it}}else status="Bluetooth permission denied"}
-  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+  val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
    if(uri!=null){
-    try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Throwable){}
     fileUri=uri;fileName=contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}?:uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
     fileStatus="Loading audio…";playing=false;processedPreviewReady=false;player?.release();player=null
     try{
@@ -114,7 +113,7 @@ class MainActivity:ComponentActivity(){
     }catch(t:Throwable){fileStatus=t.message?:"Unable to open audio"}
    }
   }
-  LaunchedEffect(p){engine.update(p)}
+  LaunchedEffect(p){engine.update(p);if(fileUri!=null){processedPreviewReady=false}}
   LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(live&&!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};engine.stop();live=false};delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
@@ -130,7 +129,7 @@ class MainActivity:ComponentActivity(){
      Page.EQUALIZER->EqualizerPage(p){p=it}
      Page.LIVE->Live(live,status,p,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};engine.stop();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
-     Page.FILES->Files(fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch(arrayOf("audio/*"))},{
+     Page.FILES->Files(p,fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch("audio/*")},{
       try {
        val mp=player
        if(mp!=null && playing){mp.pause();playing=false;fileStatus="Processed preview paused"}
@@ -161,7 +160,7 @@ class MainActivity:ComponentActivity(){
         }
        }
       } catch(t:Throwable){playing=false;fileStatus=t.message?:"Processed preview failed"}
-     },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}}, { val uri=fileUri; if(uri==null) fileStatus="Select an audio file first" else { fileStatus="Exporting processed WAV…"; WavExporter.export(this@MainActivity,uri,p){fileStatus=it} } }, {try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0})
+     },{position=it;try{player?.seekTo(it)}catch(_:Throwable){}},{volume=it;try{player?.setVolume(it,it)}catch(_:Throwable){}},{loop=it;try{player?.isLooping=it}catch(_:Throwable){}}, { val uri=fileUri; if(uri==null) fileStatus="Select an audio file first" else { fileStatus="Exporting processed WAV…"; WavExporter.export(this@MainActivity,uri,p){fileStatus=it} } }, {try{player?.pause();player?.seekTo(0)}catch(_:Throwable){};playing=false;position=0},{p=it})
     }
     Nav(page){page=it}
    }
@@ -320,7 +319,7 @@ class MainActivity:ComponentActivity(){
   }
  }
 }
-@Composable private fun Files(name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit){
+@Composable private fun Files(params:AudioParameters,name:String,status:String,playing:Boolean,duration:Int,position:Int,volume:Float,loop:Boolean,pick:()->Unit,play:()->Unit,seek:(Int)->Unit,setVolume:(Float)->Unit,setLoop:(Boolean)->Unit,export:()->Unit,stop:()->Unit,change:(AudioParameters)->Unit){
  Column(Modifier.fillMaxWidth().padding(13.dp)){Panel(Modifier.fillMaxSize()){Column(Modifier.fillMaxSize().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
  Text("FILE ECHO",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp);Spacer(Modifier.height(10.dp));Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF0B1421),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("♫",color=NEON,fontSize=40.sp)}
  Text(name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center);Text(status,color=MUTED,fontSize=9.sp)
@@ -328,7 +327,7 @@ class MainActivity:ComponentActivity(){
  Slider(value=position.toFloat().coerceIn(0f,duration.coerceAtLeast(1).toFloat()),onValueChange={seek(it.toInt())},valueRange=0f..duration.coerceAtLeast(1).toFloat())
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clock(position),color=MUTED,fontSize=9.sp);Text(clock(duration),color=MUTED,fontSize=9.sp)}
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){Button(onClick=play,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text(if(playing)"PAUSE" else "PLAY")};OutlinedButton(onClick=stop,modifier=Modifier.weight(1f)){Text("STOP",color=Color.White)}}
- Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume);Button(onClick=export,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text("EXPORT EFFECTS AS WAV",fontWeight=FontWeight.Black)}
+ Toggle("LOOP PLAYBACK",loop,setLoop);Setting("TRACK VOLUME",volume,0f,1f,"%.0f%%".format(volume*100),setVolume);Divider(color=Color(0xFF34445A));Text("AUDIO EFFECTS • CHANGE AND RE-PREVIEW",color=NEON,fontSize=10.sp,fontWeight=FontWeight.Black);Setting("DELAY TIME",params.delayMs.toFloat(),50f,3200f,"${params.delayMs} ms"){change(params.copy(delayMs=it.toInt()))};Setting("ECHO MIX",params.echoMix,0f,1f,"%.0f%%".format(params.echoMix*100)){change(params.copy(echoMix=it))};Setting("FEEDBACK",params.feedback,0f,.88f,"%.0f%%".format(params.feedback*100)){change(params.copy(feedback=it))};Setting("REVERB MIX",params.reverbMix,0f,1f,"%.0f%%".format(params.reverbMix*100)){change(params.copy(reverbMix=it))};Text("Effect changes apply to the next processed preview and WAV export.",color=MUTED,fontSize=8.sp,textAlign=TextAlign.Center);Button(onClick=play,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NEON,contentColor=BG)){Text("EXPORT EFFECTS AS WAV",fontWeight=FontWeight.Black)}
  Text("MP3 / WAV / M4A import, playback and effect-processed stereo WAV export.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
  }}}
 }
