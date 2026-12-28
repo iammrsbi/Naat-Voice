@@ -206,12 +206,14 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("← OUTPUT",color=Color(0xFF008EB9),fontSize=7.sp,fontWeight=FontWeight.Black);Text("DIGITAL DELAY  DD-3",color=Color(0xFF008EB9),fontSize=9.sp,fontWeight=FontWeight.Black);Text("INPUT ←  DIRECT OUT →",color=Color(0xFF008EB9),fontSize=6.sp,fontWeight=FontWeight.Black)}
    Column(Modifier.fillMaxWidth().weight(1f).shadow(7.dp,RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Color(0xFF101113),Color(0xFF25282B),Color(0xFF17191B))),RoundedCornerShape(12.dp)).padding(horizontal=6.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).background(if(live)Color(0xFFE64B4B) else Color(0xFF632B30),CircleShape));Spacer(Modifier.width(4.dp));Text("CHECK",color=Color(0xFFE7DCC5),fontSize=7.sp,fontWeight=FontWeight.Black)};Text(if(live)"SIGNAL ACTIVE" else "READY",color=if(live)Color(0xFF49D9A1) else Color(0xFF9AA3AA),fontSize=7.sp,fontWeight=FontWeight.Bold)}
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("LEVEL",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+   Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("IN",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold);Text("LEVEL",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold);Text("OUT",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold)}
+   Row(Modifier.fillMaxWidth().heightIn(min=142.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
     Knob("F.BACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
     Knob("D.TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),12f,800f,locked){change(p.copy(delayMs=it.toInt().coerceIn(12,800)))}
-    Knob("MODE",when(p.mode){DelayMode.MS50->0f;DelayMode.MS200->1f;DelayMode.MS800->2f;DelayMode.HOLD->3f;else->2f},"S/M/L/H",Modifier.weight(1f),0f,3f,locked){v->mode(when(v.toInt().coerceIn(0,3)){0->DelayMode.MS50;1->DelayMode.MS200;2->DelayMode.MS800;else->DelayMode.HOLD})}
+   }
+   Row(Modifier.fillMaxWidth().heightIn(min=116.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+    Knob("MODE",when(p.mode){DelayMode.MS50->0f;DelayMode.MS200->1f;DelayMode.MS800->2f;DelayMode.HOLD->3f;else->2f},"S/M/L/H",Modifier.fillMaxWidth(.34f),0f,3f,locked){v->mode(when(v.toInt().coerceIn(0,3)){0->DelayMode.MS50;1->DelayMode.MS200;2->DelayMode.MS800;else->DelayMode.HOLD})}
    }
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("MIN",color=Color(0xFFB7C2C9),fontSize=6.sp);Text("L: 200–800  •  M: 50–200  •  S: 12.5–80 ms",color=Color(0xFFD5DDE1),fontSize=6.sp);Text("MAX",color=Color(0xFFB7C2C9),fontSize=6.sp)}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("S. 50ms",color=Color.White,fontSize=7.sp);Text("M. 200ms",color=Color.White,fontSize=7.sp);Text("L. 800ms",color=Color.White,fontSize=7.sp);Text("HOLD",color=Color.White,fontSize=7.sp)}
@@ -248,6 +250,7 @@ class MainActivity:ComponentActivity(){
    Setting("MASTER GAIN",p.masterGain,0f,1.5f,"%.2fx".format(p.masterGain)){change(p.copy(masterGain=it))}
    Setting("REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
    Setting("REVERB DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
+   Toggle("NOISE REDUCTION (DEVICE SUPPORTED)",p.noiseReduction){change(p.copy(noiseReduction=it))}
    Toggle("NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))}
    Toggle("COMPRESSOR",p.compressor){change(p.copy(compressor=it))}
    Text("AEC and Noise Suppressor activate when supported by the phone. Headphones reduce speaker feedback.",color=MUTED,fontSize=9.sp,textAlign=TextAlign.Center)
