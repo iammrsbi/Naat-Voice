@@ -221,7 +221,16 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()};Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=gold,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=9.sp)}
    }
-   Column(Modifier.fillMaxWidth().height(54.dp).shadow(8.dp,RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(Color(0xFF454B50),Color(0xFF24282C),Color(0xFF111416))),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("B O S S",color=Color(0xFF111417),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=4.sp);Text("DIGITAL DELAY • FOOTSWITCH PAD",color=Color(0xFF9CA4AA),fontSize=6.sp,letterSpacing=1.sp)}
+   Box(Modifier.fillMaxWidth().height(54.dp).shadow(10.dp,RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(Color(0xFF51575C),Color(0xFF282D31),Color(0xFF111416))),RoundedCornerShape(9.dp))){
+    Canvas(Modifier.fillMaxSize()){
+     for(y in 0..13) for(x in 0..75){
+      val px=size.width*x/75f;val py=size.height*y/14f
+      drawCircle(Color.White.copy(alpha=if((x+y)%2==0).035f else .012f),.55.dp.toPx(),Offset(px,py))
+     }
+     drawLine(Color.White.copy(alpha=.18f),Offset(8.dp.toPx(),3.dp.toPx()),Offset(size.width-8.dp.toPx(),3.dp.toPx()),strokeWidth=1.dp.toPx())
+    }
+    Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("B O S S",color=Color(0xFF111417),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=4.sp);Text("DIGITAL DELAY • FOOTSWITCH PAD",color=Color(0xFF9CA4AA),fontSize=6.sp,letterSpacing=1.sp)}
+   }
    Box(Modifier.fillMaxWidth().height(15.dp),contentAlignment=Alignment.Center){Box(Modifier.size(13.dp).background(Brush.radialGradient(listOf(Color(0xFFF8FBFC),Color(0xFF78838A),Color(0xFF343B40))),CircleShape),contentAlignment=Alignment.Center){Box(Modifier.size(5.dp).background(Color(0xFF4A5359),CircleShape))}}
   }
   Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(40.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=12.sp,fontWeight=FontWeight.Black)}
@@ -343,13 +352,19 @@ class MainActivity:ComponentActivity(){
    Canvas(Modifier.fillMaxSize()){
     val c=center;val r=size.minDimension*.47f
     drawCircle(Brush.radialGradient(listOf(Color(0xFF343A3F),Color(0xFF080A0C),Color(0xFF020304)),c,r),r,c)
-    repeat(48){i->val angle=Math.toRadians(i*7.5);val inner=r*.69f;val outer=r*.98f
-     drawLine(if(i%2==0)Color(0xFF9BA4AA) else Color(0xFF111518),Offset(c.x+cos(angle).toFloat()*inner,c.y+sin(angle).toFloat()*inner),Offset(c.x+cos(angle).toFloat()*outer,c.y+sin(angle).toFloat()*outer),strokeWidth=if(i%2==0)1.25.dp.toPx() else .8.dp.toPx())
+    // Deep machined flutes around the black skirt: alternating raised ribs and shadow grooves.
+    repeat(72){i->
+     val angle=Math.toRadians(i*5.0)
+     val inner=r*.70f;val outer=r*.985f
+     val bright=i%2==0
+     drawLine(if(bright)Color(0xFF8D969C) else Color(0xFF030506),Offset(c.x+cos(angle).toFloat()*inner,c.y+sin(angle).toFloat()*inner),Offset(c.x+cos(angle).toFloat()*outer,c.y+sin(angle).toFloat()*outer),strokeWidth=if(bright)1.45.dp.toPx() else 1.05.dp.toPx())
     }
-    drawCircle(Brush.sweepGradient(listOf(Color(0xFF111417),Color(0xFF737A80),Color(0xFF171A1D),Color(0xFF555D63),Color(0xFF111417))),r*.73f,c)
-    drawCircle(Color(0xFF050607),r*.68f,c)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF42D9FF),Color(0xFF0095D9),Color(0xFF006A9E)),Offset(c.x-r*.22f,c.y-r*.28f),r*.82f),r*.62f,c)
-    drawCircle(Color(0xFFB8F2FF).copy(alpha=.9f),r*.62f,c,style=Stroke(1.5.dp.toPx()))
+    drawCircle(Brush.sweepGradient(listOf(Color(0xFF080A0C),Color(0xFF9AA3A9),Color(0xFF202428),Color(0xFF626B71),Color(0xFF080A0C))),r*.76f,c)
+    drawCircle(Color(0xFF030405),r*.685f,c)
+    drawCircle(Color(0xFF89939A).copy(alpha=.55f),r*.665f,c,style=Stroke(1.1.dp.toPx()))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF59DFFF),Color(0xFF0095D9),Color(0xFF005F91)),Offset(c.x-r*.24f,c.y-r*.3f),r*.84f),r*.615f,c)
+    drawCircle(Color(0xFFB8F2FF).copy(alpha=.95f),r*.615f,c,style=Stroke(1.7.dp.toPx()))
+    drawCircle(Color(0xFF003E60).copy(alpha=.8f),r*.585f,c,style=Stroke(.8.dp.toPx()))
     drawCircle(Color.White.copy(alpha=.22f),r*.17f,Offset(c.x-r*.23f,c.y-r*.31f))
     val angle=Math.toRadians(-90.0+(fraction-.5f)*250.0)
     val x=c.x+cos(angle).toFloat()*r*.43f;val y=c.y+sin(angle).toFloat()*r*.43f
