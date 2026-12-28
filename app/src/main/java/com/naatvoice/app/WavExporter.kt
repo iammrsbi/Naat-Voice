@@ -28,7 +28,7 @@ object WavExporter {
             var extractor: MediaExtractor? = null
             var decoder: MediaCodec? = null
             var resultMessage = "WAV export failed"
-            val temp = File(context.cacheDir, "digitaldelaymax_processed.wav")
+            val temp = File(context.cacheDir, if (previewOnly) "naat_preview_${System.currentTimeMillis()}.wav" else "naat_export_${System.currentTimeMillis()}.wav")
             try {
                 extractor = MediaExtractor()
                 extractor.setDataSource(context, uri, null)
