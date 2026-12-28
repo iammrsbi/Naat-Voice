@@ -199,7 +199,9 @@ class MainActivity:ComponentActivity(){
    Column { Text("PROFESSIONAL DIGITAL DELAY PEDAL",color=gold,fontSize=8.sp,letterSpacing=1.5.sp);Text("DIGITAL DELAY MAX",color=gold,fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
    Column(horizontalAlignment=Alignment.End){Text(if(live)"● LIVE" else "○ STANDBY",color=if(live)Color(0xFF43D8A8) else MUTED,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("REAL-TIME ECHO",color=MUTED,fontSize=8.sp)}
   }
-  Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF090A0E),RoundedCornerShape(22.dp)).padding(3.dp).background(gold,RoundedCornerShape(20.dp)).padding(3.dp).background(Color(0xFF080A10),RoundedCornerShape(18.dp)).padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+  Column(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(Color(0xFFE5E8EA),Color(0xFF9EA6AC),Color(0xFFDDE1E4))),RoundedCornerShape(18.dp)).padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("← OUTPUT",color=Color(0xFF008EB9),fontSize=7.sp,fontWeight=FontWeight.Black);Text("Digital Delay DD-3",color=Color(0xFF008EB9),fontSize=9.sp,fontWeight=FontWeight.Black);Text("INPUT ←  DIRECT OUT →",color=Color(0xFF008EB9),fontSize=6.sp,fontWeight=FontWeight.Black)}
+   Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF17191D),RoundedCornerShape(12.dp)).padding(horizontal=7.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Meter("IN",inputMeter,Modifier.weight(1f));Meter("CHECK",checkMeter,Modifier.weight(1f));Meter("OUT",outputMeter,Modifier.weight(1f))}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
     Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
@@ -214,6 +216,8 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){Action("FILE UPLOAD",Modifier.weight(1f)){openFiles()};Action(if(hindiUi)"LANGUAGE: HINDI" else "LANGUAGE: ENGLISH",Modifier.weight(1.5f)){toggleLanguage()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){Mode("PING-PONG",p.pingPong,Modifier.weight(1f),!locked){change(p.copy(pingPong=!p.pingPong))};Mode(if(p.bypass)"BYPASS ON" else "BYPASS OFF",p.bypass,Modifier.weight(1f),true){bypass()};Mode(if(locked)"UNLOCK" else "LOCK",locked,Modifier.weight(1f),true){lock()}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(p.mode==DelayMode.HOLD)"HOLD ECHO • ACTIVE" else "READY",color=gold,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(bpm>0)"TAP TEMPO • $bpm BPM" else "TAP TEMPO • READY",color=MUTED,fontSize=9.sp)}
+   }
+   Column(Modifier.fillMaxWidth().height(62.dp).background(Brush.verticalGradient(listOf(Color(0xFF3B4044),Color(0xFF202428))),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("B O S S",color=Color(0xFF111417),fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=4.sp);Text("DIGITAL DELAY • FOOTSWITCH PAD",color=Color(0xFF9CA4AA),fontSize=6.sp,letterSpacing=1.sp)}
   }
   Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(44.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live)"STOP LIVE MIC" else "START LIVE MIC",fontSize=12.sp,fontWeight=FontWeight.Black)}
  }
