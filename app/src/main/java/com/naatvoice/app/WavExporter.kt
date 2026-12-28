@@ -117,6 +117,33 @@ object WavExporter {
                         }
                     }
                 }
+                // Render the remaining delay/reverb tail after decoder EOS instead of truncating it.
+                val delayTailMs = if (params.echoMix > 0f) when (params.mode) {
+                    DelayMode.MS50 -> 50
+                    DelayMode.MS200 -> 200
+                    DelayMode.MS800 -> 800
+                    DelayMode.MS3200 -> 3200
+                    else -> params.delayMs.coerceIn(1, 3200)
+                } else 0
+                val reverbTailMs = if (params.reverbMix > 0f) (params.reverbDecay.coerceIn(.5f, 8f) * 3000f).toInt() else 0
+                val tailFrames = (sampleRate.toLong() * maxOf(delayTailMs, reverbTailMs).coerceAtMost(12000) / 1000L).toInt()
+                val tailProcessor = dsp ?: DspProcessor(sampleRate)
+                var remainingTail = tailFrames
+                while (remainingTail > 0) {
+                    val chunkFrames = minOf(remainingTail, 1024)
+                    val tailBytes = ByteArray(chunkFrames * 4)
+                    var tailPos = 0
+                    repeat(chunkFrames) {
+                        val pair = tailProcessor.process(0f, params)
+                        val l = (pair.first.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                        val r = (pair.second.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                        tailBytes[tailPos++] = l.toByte(); tailBytes[tailPos++] = (l.toInt() shr 8).toByte()
+                        tailBytes[tailPos++] = r.toByte(); tailBytes[tailPos++] = (r.toInt() shr 8).toByte()
+                    }
+                    output.write(tailBytes)
+                    dataBytes += tailBytes.size
+                    remainingTail -= chunkFrames
+                }
                 output.flush()
                 output.close()
                 writeHeader(temp, dataBytes, sampleRate, 2)
