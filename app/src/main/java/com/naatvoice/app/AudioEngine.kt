@@ -12,7 +12,7 @@ data class AudioParameters(
     val delayMs:Int=380,val feedback:Float=.35f,val echoMix:Float=.40f,
     val mode:DelayMode=DelayMode.STANDARD,val reverbMix:Float=.30f,val reverbSize:Float=.75f,
     val reverbDecay:Float=2.8f,val eq:List<Float> = listOf(0f,0f,0f,0f,0f),
-    val compressor:Boolean=true,val noiseGate:Boolean=false,val pingPong:Boolean=false,val masterGain:Float=.85f,val bypass:Boolean=false
+    val compressor:Boolean=true,val noiseGate:Boolean=false,val noiseReduction:Boolean=true,val pingPong:Boolean=false,val masterGain:Float=.85f,val bypass:Boolean=false
 )
 enum class DelayMode { MS50,MS200,MS800,MS3200,MODULATE,ANALOG,HOLD,STANDARD }
 
@@ -33,7 +33,7 @@ class AudioEngine {
  @Volatile var outputPeak:Float=0f;private set
  @Volatile private var bluetoothOutput=false
  @Volatile private var preferredOutputDevice:AudioDeviceInfo?=null
- fun update(value:AudioParameters){params=value}
+ fun update(value:AudioParameters){params=value;try{ns?.enabled=value.noiseReduction}catch(_:Throwable){}}
  fun startRecording(cacheDir:File):Boolean = if(running) liveRecorder.start(cacheDir) else false
  fun stopRecording(context:Context):String = liveRecorder.stop(context)
  @Synchronized fun setOutputBluetooth(enabled:Boolean, device:AudioDeviceInfo?):Boolean {
@@ -67,7 +67,7 @@ class AudioEngine {
    if(AcousticEchoCanceler.isAvailable())aec=AcousticEchoCanceler.create(rec.audioSessionId)
    if(NoiseSuppressor.isAvailable())ns=NoiseSuppressor.create(rec.audioSessionId)
    if(AutomaticGainControl.isAvailable())agc=AutomaticGainControl.create(rec.audioSessionId)
-   aec?.enabled=true;ns?.enabled=true;agc?.enabled=false
+   aec?.enabled=true;ns?.enabled=params.noiseReduction;agc?.enabled=false
    running=true;rec.startRecording();track.play()
    thread=Thread({audioLoop(rec,track,rate)},"NaatVoice-DSP").also{it.start()}
    lastError=if(outputRouteReady)"Live audio running" else "Live audio running • selected output routing failed";return true
@@ -149,7 +149,7 @@ internal class DspProcessor(private val rate:Int){
   val samples=((delay+wobble)*rate/1000).coerceIn(1,left.size-1);val read=(pos-samples+left.size)%left.size
   var dl=left[read];var dr=right[read]
   if(p.mode==DelayMode.HOLD){if(!holding){holdStart=read;holdLength=samples;holdPosition=0;holding=true};val holdIndex=(holdStart+holdPosition)%left.size;dl=left[holdIndex];dr=right[holdIndex];holdPosition=(holdPosition+1)%holdLength}
-  else{holding=false;val fb=p.feedback.coerceIn(0f,.88f);if(!p.pingPong){left[pos]=dry+dl*fb;right[pos]=dry+dr*fb}else{left[pos]=dry+dr*fb;right[pos]=dry+dl*fb}}
+  else{holding=false;val fb=p.feedback.coerceIn(0f,.88f);if(!p.pingPong){left[pos]=dry+dl*fb;right[pos]=dry+dr*fb}else{left[pos]=dry+dr*fb;right[pos]=dl*fb}}
   val wetL=if(p.mode==DelayMode.ANALOG)dl*.92f else dl;val wetR=if(p.mode==DelayMode.ANALOG)dr*.92f else dr
   val size=p.reverbSize.coerceIn(0f,1f);val revTapL=(revL.size*(.30f+.70f*size)).toInt().coerceIn(1,revL.size-1);val revTapR=(revR.size*(.30f+.70f*size)).toInt().coerceIn(1,revR.size-1);val rl=revL[(revPosL-revTapL+revL.size)%revL.size];val rr=revR[(revPosR-revTapR+revR.size)%revR.size];val decay=10f.pow((-3f*(max(revTapL,revTapR).toFloat()/rate.toFloat())/p.reverbDecay.coerceIn(.5f,8f)))
   val reverbInput=if(p.mode==DelayMode.HOLD)0f else dry;revL[revPosL]=(reverbInput+rr*decay).coerceIn(-1f,1f);revR[revPosR]=(reverbInput+rl*decay).coerceIn(-1f,1f)
