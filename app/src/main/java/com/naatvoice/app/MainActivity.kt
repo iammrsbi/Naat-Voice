@@ -98,7 +98,7 @@ class MainActivity:ComponentActivity(){
   var lastTap by remember{mutableLongStateOf(0L)}
   var bpm by remember{mutableIntStateOf(0)}
   val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
-   if(ok){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
+   if(ok){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
   }
   val btPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok){route="BT CONNECT";routeOutput(true){status=it}}else status="Bluetooth permission denied"}
   val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
@@ -116,20 +116,20 @@ class MainActivity:ComponentActivity(){
    }
   }
   LaunchedEffect(p,fileUri){engine.update(p);if(fileUri!=null){processedPreviewReady=false;if(playing){try{player?.pause()}catch(_:Throwable){};playing=false;fileStatus="Effects changed • tap PLAY to rebuild preview"}}}
-  LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(live&&!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};engine.stop();live=false};delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
+  LaunchedEffect(live){while(live){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(live&&!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};stopAudio();live=false};delay(80)};inputMeter=0f;checkMeter=0f;outputMeter=0f}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
-  DisposableEffect(Unit){onDispose{engine.stop();player?.release();player=null}}
+  DisposableEffect(Unit){onDispose{stopAudio();player?.release();player=null}}
   MaterialTheme(colorScheme=if(theme=="Classic Cream" || theme=="Ivory Silver") lightColorScheme(primary=Color(0xFF9A742F),background=if(theme=="Classic Cream") Color(0xFFF2E8D5) else Color(0xFFE8EDF0),surface=Color.White,onSurface=Color(0xFF24211B),onBackground=Color(0xFF24211B)) else darkColorScheme(primary=NEON,background=if(theme=="Emerald Gold") Color(0xFF071A16) else BG,surface=if(theme=="Emerald Gold") Color(0xFF122A23) else PANEL,onSurface=Color.White,onBackground=Color.White)){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
-     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};engine.stop();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
+     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi},{page=Page.FILES})
      Page.SETTINGS->Fx(p,theme,{p=it},{theme=it;accentState.value=when(it){"Classic Cream"->Color(0xFF9A742F);"Emerald Gold"->Color(0xFF39D6A0);"Midnight Black"->Color(0xFFE7B94D);"Ivory Silver"->Color(0xFF65798D);else->Color(0xFFE7B94D)}})
      Page.EQUALIZER->EqualizerPage(p){p=it}
-     Page.LIVE->Live(live,status,p,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};engine.stop();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=engine.start();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
+     Page.LIVE->Live(live,status,p,{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{p=it})
      Page.PRESETS->PresetPage(selectedPreset){preset->selectedPreset=preset.name;p=p.copy(delayMs=preset.delay,feedback=preset.feedback,echoMix=preset.echo,reverbMix=preset.reverb,reverbDecay=preset.decay,pingPong=preset.name=="Ping Pong",mode=DelayMode.STANDARD);page=Page.PEDAL}
      Page.FILES->Files(p,fileName,fileStatus,playing,duration,position,volume,loop,{picker.launch("audio/*")},{
       try {
@@ -169,6 +169,18 @@ class MainActivity:ComponentActivity(){
   }
  }
  }
+ private fun startAudio():Boolean {
+  val started=engine.start()
+  if(started) {
+   try { ContextCompat.startForegroundService(this,Intent(this,MicKeepAliveService::class.java)) }
+   catch(t:Throwable) { engine.stop(); return false }
+  }
+  return started
+ }
+ private fun stopAudio() {
+  engine.stop()
+  try { stopService(Intent(this,MicKeepAliveService::class.java)) } catch(_:Throwable) {}
+ }
  private fun routeOutput(bt:Boolean,onStatus:(String)->Unit){
   val am=getSystemService(AUDIO_SERVICE) as AudioManager
   val outputs=am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -183,7 +195,7 @@ class MainActivity:ComponentActivity(){
   val routed=engine.setOutputBluetooth(bt,device)
   onStatus(if(routed) if(bt)"OUTPUT: BT CONNECT" else "OUTPUT: MOBILE SPEAKER" else engine.lastError)
  }
- override fun onDestroy(){engine.stop();player?.release();super.onDestroy()}
+ override fun onDestroy(){stopAudio();player?.release();super.onDestroy()}
 }
 
 @Composable private fun Meter(label:String,level:Float,modifier:Modifier){Column(modifier){Text(label,color=Color(0xFFE7B94D),fontSize=8.sp,fontWeight=FontWeight.Bold);LinearProgressIndicator(progress={level.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(6.dp),color=if(level>.88f)Color(0xFFFF5252) else Color(0xFF37D6A5),trackColor=Color(0xFF26364B));Text("%d%%".format((level.coerceIn(0f,1f)*100).toInt()),color=Color(0xFFB7C6D9),fontSize=7.sp)}}
