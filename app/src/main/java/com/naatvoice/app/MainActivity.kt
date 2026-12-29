@@ -40,6 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +55,8 @@ private val accentState=mutableStateOf(Color(0xFF20E6D2))
 private val NEON get()=accentState.value
 private val MUTED=Color(0xFF91A2B9)
 private enum class Page { PEDAL,LIVE,FILES,PRESETS,EQUALIZER,SETTINGS }
+private enum class KnobControlMode { VERTICAL_DRAG, ROTARY }
+private const val KNOB_SENSITIVITY = 1.0f
 private data class Preset(val name:String,val delay:Int,val feedback:Float,val echo:Float,val reverb:Float,val decay:Float)
 private val presets=listOf(
 Preset("Naat Khawani",380,.35f,.40f,.45f,2.8f),Preset("Hamd",250,.25f,.34f,.30f,2.2f),
@@ -95,6 +100,7 @@ class MainActivity:ComponentActivity(){
   var loop by remember{mutableStateOf(false)}
   var theme by remember{mutableStateOf("Midnight Black")}
   var locked by remember{mutableStateOf(false)}
+  var knobControlMode by remember{mutableStateOf(KnobControlMode.VERTICAL_DRAG)}
   var lastTap by remember{mutableLongStateOf(0L)}
   var bpm by remember{mutableIntStateOf(0)}
   val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
@@ -123,7 +129,7 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route,hindiUi){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
-     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"STARTING MICROPHONE…" else lastStartFailure}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
+     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,knobControlMode,{knobControlMode=if(it==KnobControlMode.VERTICAL_DRAG)KnobControlMode.ROTARY else KnobControlMode.VERTICAL_DRAG},{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"STARTING MICROPHONE…" else lastStartFailure}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi},{page=Page.FILES})
@@ -207,7 +213,7 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.width(8.dp));OutlinedButton(onClick=onRoute,contentPadding=PaddingValues(horizontal=8.dp)){Text(route,fontSize=9.sp,color=NEON)}
  }
 }
-@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,recording:Boolean,hindiUi:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit,toggleRecord:()->Unit,toggleLanguage:()->Unit,openFiles:()->Unit){
+@Composable private fun Pedal(p:AudioParameters,locked:Boolean,bpm:Int,live:Boolean,recording:Boolean,hindiUi:Boolean,inputMeter:Float,checkMeter:Float,outputMeter:Float,knobControlMode:KnobControlMode,toggleKnobControlMode:()->Unit,change:(AudioParameters)->Unit,toggleMic:()->Unit,mode:(DelayMode)->Unit,tap:()->Unit,lock:()->Unit,bypass:()->Unit,toggleRecord:()->Unit,toggleLanguage:()->Unit,openFiles:()->Unit){
  val gold=Color(0xFFD5B66F); val cream=Color(0xFFF1E5C9); val ink=Color(0xFF17191E)
  Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
@@ -221,12 +227,12 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).background(if(live)Color(0xFFE64B4B) else Color(0xFF632B30),CircleShape));Spacer(Modifier.width(4.dp));Text(if(hindiUi)"जाँच" else "CHECK",color=Color(0xFFE7DCC5),fontSize=7.sp,fontWeight=FontWeight.Black)};Text(if(live){if(hindiUi)"सिग्नल चालू" else "SIGNAL ACTIVE"}else{if(hindiUi)"तैयार" else "READY"},color=if(live)Color(0xFF49D9A1) else Color(0xFF9AA3AA),fontSize=7.sp,fontWeight=FontWeight.Bold)}
    Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(if(hindiUi)"इन" else "IN",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold);Text(if(hindiUi)"लेवल" else "LEVEL",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold);Text(if(hindiUi)"आउट" else "OUT",color=Color(0xFFE7C66A),fontSize=8.sp,fontWeight=FontWeight.Bold)}
    Row(Modifier.fillMaxWidth().heightIn(min=142.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
-    Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked){change(p.copy(echoMix=it/100f))}
-    Knob("F.BACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked){change(p.copy(feedback=it/100f))}
-    Knob("D.TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),12f,800f,locked){change(p.copy(delayMs=it.toInt().coerceIn(12,800)))}
+    Knob("E.LEVEL",p.echoMix*100,"% ",Modifier.weight(1f),0f,100f,locked,knobControlMode){change(p.copy(echoMix=it/100f))}
+    Knob("F.BACK",p.feedback*100,"% ",Modifier.weight(1f),0f,88f,locked,knobControlMode){change(p.copy(feedback=it/100f))}
+    Knob("D.TIME",p.delayMs.toFloat(),"ms",Modifier.weight(1f),12f,800f,locked,knobControlMode){change(p.copy(delayMs=it.toInt().coerceIn(12,800)))}
    }
    Row(Modifier.fillMaxWidth().heightIn(min=116.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-    Knob("MODE",when(p.mode){DelayMode.MS50->0f;DelayMode.MS200->1f;DelayMode.MS800->2f;DelayMode.HOLD->3f;else->2f},"S/M/L/H",Modifier.fillMaxWidth(.34f),0f,3f,locked){v->mode(when(v.toInt().coerceIn(0,3)){0->DelayMode.MS50;1->DelayMode.MS200;2->DelayMode.MS800;else->DelayMode.HOLD})}
+    Knob("MODE",when(p.mode){DelayMode.MS50->0f;DelayMode.MS200->1f;DelayMode.MS800->2f;DelayMode.HOLD->3f;else->2f},"S/M/L/H",Modifier.fillMaxWidth(.34f),0f,3f,locked,knobControlMode){v->mode(when(v.toInt().coerceIn(0,3)){0->DelayMode.MS50;1->DelayMode.MS200;2->DelayMode.MS800;else->DelayMode.HOLD})}
    }
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(hindiUi)"न्यूनतम" else "MIN",color=Color(0xFFB7C2C9),fontSize=6.sp);Text(if(hindiUi)"L: 200–800 • M: 50–200 • S: 12.5–80 ms" else "L: 200–800  •  M: 50–200  •  S: 12.5–80 ms",color=Color(0xFFD5DDE1),fontSize=6.sp);Text(if(hindiUi)"अधिकतम" else "MAX",color=Color(0xFFB7C2C9),fontSize=6.sp)}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(hindiUi)"S. 50ms" else "S. 50ms",color=Color.White,fontSize=7.sp);Text(if(hindiUi)"M. 200ms" else "M. 200ms",color=Color.White,fontSize=7.sp);Text(if(hindiUi)"L. 800ms" else "L. 800ms",color=Color.White,fontSize=7.sp);Text(if(hindiUi)"होल्ड" else "HOLD",color=Color.White,fontSize=7.sp)}
@@ -250,6 +256,13 @@ class MainActivity:ComponentActivity(){
    Box(Modifier.fillMaxWidth().height(15.dp),contentAlignment=Alignment.Center){Box(Modifier.size(13.dp).background(Brush.radialGradient(listOf(Color(0xFFF8FBFC),Color(0xFF78838A),Color(0xFF343B40))),CircleShape),contentAlignment=Alignment.Center){Box(Modifier.size(5.dp).background(Color(0xFF4A5359),CircleShape))}}
   }
   Button(onClick=toggleMic,modifier=Modifier.fillMaxWidth().height(40.dp),colors=ButtonDefaults.buttonColors(containerColor=if(live)Color(0xFFB83C55) else Color(0xFFB99245),contentColor=Color(0xFF080A0D))){Text(if(live){if(hindiUi)"माइक बंद करें" else "STOP LIVE MIC"}else{if(hindiUi)"लाइव माइक शुरू करें" else "START LIVE MIC"},fontSize=12.sp,fontWeight=FontWeight.Black)}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+   Text(if(knobControlMode==KnobControlMode.VERTICAL_DRAG) "VERTICAL DRAG" else "ROTARY",color=MUTED,fontSize=8.sp,fontWeight=FontWeight.Bold)
+   Spacer(Modifier.width(6.dp))
+   TextButton(onClick=toggleKnobControlMode,contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp),modifier=Modifier.heightIn(min=48.dp)){
+    Text("😊",fontSize=23.sp)
+   }
+  }
  }
 }
 @Composable private fun Live(live:Boolean,status:String,p:AudioParameters,hindiUi:Boolean,start:()->Unit,change:(AudioParameters)->Unit){
@@ -351,17 +364,43 @@ class MainActivity:ComponentActivity(){
 @Composable private fun Nav(page:Page,hindiUi:Boolean,select:(Page)->Unit){val tabs=listOf(Page.PEDAL to if(hindiUi)"पेडल" else "PEDAL",Page.LIVE to if(hindiUi)"लाइव माइक" else "LIVE MIC",Page.FILES to if(hindiUi)"फाइल इको" else "FILE ECHO",Page.PRESETS to if(hindiUi)"प्रीसेट" else "PRESETS",Page.EQUALIZER to "EQ",Page.SETTINGS to if(hindiUi)"सेटिंग्स" else "SETTINGS");Row(Modifier.fillMaxWidth().background(Color(0xFF0D1522)).padding(3.dp)){tabs.forEach{(p,label)->Box(Modifier.weight(1f).background(if(page==p)Color(0xFF16343B) else Color.Transparent,RoundedCornerShape(7.dp)).clickable{select(p)}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(label,color=if(page==p)NEON else MUTED,fontSize=7.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}}}}
 @Composable private fun EqualizerPage(p:AudioParameters,hindiUi:Boolean,change:(AudioParameters)->Unit){Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Panel(Modifier.fillMaxWidth().weight(1f)){Column(Modifier.fillMaxSize().padding(14.dp)){Text(if(hindiUi)"5-बैंड इक्वलाइज़र" else "5-BAND EQUALIZER",color=Color(0xFFD5B66F),fontSize=17.sp,fontWeight=FontWeight.Black);Text("80 Hz • 250 Hz • 1 kHz • 4 kHz • 10 kHz",color=MUTED,fontSize=9.sp);Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("80","250","1k","4k","10k").forEachIndexed{i,n->Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){Text("%+.0f dB".format(p.eq[i]),color=NEON,fontSize=9.sp);Slider(value=p.eq[i],onValueChange={v->change(p.copy(eq=p.eq.toMutableList().also{it[i]=v}))},valueRange=-12f..12f,modifier=Modifier.weight(1f));Text(n,color=MUTED,fontSize=9.sp)}}}}}}}
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
-@Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,onValue:(Float)->Unit){
+@Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,controlMode:KnobControlMode,onValue:(Float)->Unit){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
  Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
   Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
-  Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max){
+  Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max,controlMode,value){
    if(!disabled) {
-    var dragFraction=fraction
-    detectDragGestures{change,drag->
-     change.consume()
-     dragFraction=(dragFraction-drag.y/180f-drag.x/360f).coerceIn(0f,1f)
-     onValue(min+(max-min)*dragFraction)
+    awaitEachGesture {
+     val down=awaitFirstDown(requireUnconsumed=false)
+     down.consume()
+     var dragFraction=fraction
+     var lastY=down.position.y
+     val cx=size.width/2f
+     val cy=size.height/2f
+     var lastAngle=Math.toDegrees(atan2((down.position.y-cy).toDouble(),(down.position.x-cx).toDouble())).toFloat()
+     while(true) {
+      val event=awaitPointerEvent()
+      val change=event.changes.firstOrNull{it.id==down.id} ?: break
+      if(!change.pressed) break
+      val point=change.position
+      when(controlMode) {
+       KnobControlMode.VERTICAL_DRAG -> {
+        val deltaY=lastY-point.y
+        lastY=point.y
+        dragFraction=(dragFraction+deltaY/180f*KNOB_SENSITIVITY).coerceIn(0f,1f)
+       }
+       KnobControlMode.ROTARY -> {
+        val angle=Math.toDegrees(atan2((point.y-cy).toDouble(),(point.x-cx).toDouble())).toFloat()
+        var delta=angle-lastAngle
+        if(delta>180f) delta-=360f
+        if(delta< -180f) delta+=360f
+        lastAngle=angle
+        dragFraction=(dragFraction+delta/270f*KNOB_SENSITIVITY).coerceIn(0f,1f)
+       }
+      }
+      onValue(min+(max-min)*dragFraction)
+      change.consume()
+     }
     }
    }
   },contentAlignment=Alignment.Center){
