@@ -98,7 +98,7 @@ class MainActivity:ComponentActivity(){
   var lastTap by remember{mutableLongStateOf(0L)}
   var bpm by remember{mutableIntStateOf(0)}
   val mic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
-   if(ok){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else status="MIC PERMISSION DENIED"
+   if(ok){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else if(!engine.isRunning)lastStartFailure else engine.lastError}else status="MIC PERMISSION DENIED"
   }
   val btPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok){route="BT CONNECT";routeOutput(true){status=it}}else status="Bluetooth permission denied"}
   val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
@@ -170,13 +170,17 @@ class MainActivity:ComponentActivity(){
  }
  }
  private fun startAudio():Boolean {
-  val started=engine.start()
-  if(started) {
-   try { ContextCompat.startForegroundService(this,Intent(this,MicKeepAliveService::class.java)) }
-   catch(t:Throwable) { engine.stop(); return false }
+  try {
+   ContextCompat.startForegroundService(this,Intent(this,MicKeepAliveService::class.java))
+  } catch(t:Throwable) {
+   lastStartFailure=t.message?: "Foreground microphone service could not start"
+   return false
   }
+  val started=engine.start()
+  if(!started) stopService(Intent(this,MicKeepAliveService::class.java))
   return started
  }
+ private var lastStartFailure:String="Foreground microphone service could not start"
  private fun stopAudio() {
   engine.stop()
   try { stopService(Intent(this,MicKeepAliveService::class.java)) } catch(_:Throwable) {}
