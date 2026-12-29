@@ -1,15 +1,20 @@
 # Naat Voice implementation scope
 
-Implemented in source:
-- Main Delay Pedal screen with E.Level, Feedback and Time controls
-- Seven delay modes, Tap Tempo, lock and bypass
-- Live phone microphone engine with stereo output, delay feedback, HOLD loop, reverb, five-band EQ, compressor, noise gate and master gain
-- Speaker / Bluetooth communication output selector with runtime Bluetooth permission request
-- Preset rack with 23 selectable setups
-- Four visual theme choices
-- File Echo import for Android-supported audio formats, playback, seek, loop, track volume and effect-processed stereo WAV export
+## Implemented in source
+- Main Delay Pedal screen with three primary knobs raised/enlarged and the fourth MODE knob in a separate lower row.
+- Removed the three progress meters above IN / LEVEL / OUT while retaining the labels.
+- Delay modes, Tap Tempo, lock, bypass, HOLD loop, reverb, five-band EQ, compressor, noise gate and master gain.
+- Ping-Pong stereo DSP routing and a visible Ping-Pong toggle in FX and File Echo.
+- Live phone microphone processing with device-supported Android NoiseSuppressor and AcousticEchoCanceler.
+- Foreground microphone service started before audio capture, with a persistent notification.
+- Two output choices only: Mobile Speaker and BT CONNECT.
+- Preset rack with 23 selectable setups and four visual themes.
+- Hindi/English labels across the main pedal, live, FX, preset, file and navigation screens.
+- File Echo import, playback, seek, loop, track volume, processed preview and effect-processed stereo WAV export.
+- WAV export renders the final delay/reverb tail.
+- Automatic push-triggered APK builds disabled; the APK workflow is manual-only.
 
-Still required before calling the app finished:
-- Successful clean Android build and APK artifact
-- Runtime testing on a physical phone, especially mic feedback, audio latency, Bluetooth routing and audio quality
-- Verification of processed WAV output on several MP3, M4A and WAV samples
+## Validation boundary
+- The latest confirmed successful compile was Build #91, before the source-only refinements listed above. Those refinements have not yet been compile-verified.
+- Physical-device testing is still required to verify mic feedback/latency, 30-minute background continuity, real stereo ping-pong, noise suppression and Bluetooth output. Results depend partly on Android version, handset audio hardware and Bluetooth device.
+- Noise reduction is device-supported and cannot guarantee removal of 100% of environmental noise without affecting voice quality.
