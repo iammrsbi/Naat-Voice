@@ -9,6 +9,14 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 
+/**
+ * The foreground service owns the live microphone/DSP engine. The Activity only
+ * sends start/stop requests and observes the shared engine state.
+ */
+internal object AudioRuntime {
+    val engine: AudioEngine = AudioEngine()
+}
+
 class MicKeepAliveService : Service() {
     override fun onCreate() {
         super.onCreate()
@@ -26,13 +34,29 @@ class MicKeepAliveService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            )
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!AudioRuntime.engine.isRunning && !AudioRuntime.engine.start()) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        AudioRuntime.engine.stop()
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
