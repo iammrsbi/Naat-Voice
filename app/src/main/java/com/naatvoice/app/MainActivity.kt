@@ -123,7 +123,7 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
     Header(live,route,hindiUi){val wantsBt=route=="Mobile Speaker";if(wantsBt&&android.os.Build.VERSION.SDK_INT>=31&&ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)else{route=if(wantsBt)"BT CONNECT" else "Mobile Speaker";routeOutput(wantsBt){status=it}}}
     when(page){
-     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else engine.lastError}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
+     Page.PEDAL->Pedal(p,locked,bpm,live,recording,hindiUi,inputMeter,checkMeter,outputMeter,{p=it},{if(live){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status="READY • MIC OFF"};stopAudio();live=false}else if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){live=startAudio();status=if(live)"LIVE AUDIO RUNNING" else lastStartFailure}else mic.launch(Manifest.permission.RECORD_AUDIO)},{m->
       val d=when(m){DelayMode.MS50->50;DelayMode.MS200->200;DelayMode.MS800->800;DelayMode.MS3200->3200;else->p.delayMs}
       p=p.copy(mode=m,delayMs=d)
      },{val now=System.currentTimeMillis();if(lastTap!=0L&&now-lastTap<2000){val tempo=(60000L/(now-lastTap)).toInt().coerceIn(30,300);bpm=tempo;p=p.copy(delayMs=(60000/tempo).coerceIn(1,3200),mode=DelayMode.STANDARD)};lastTap=now},{locked=!locked},{p=p.copy(bypass=!p.bypass)},{if(!live)status="Start live mic before recording" else if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{recording=engine.startRecording(cacheDir);status=if(recording)"RECORDING PROCESSED AUDIO" else "Recording could not start"}},{hindiUi=!hindiUi},{page=Page.FILES})
@@ -177,7 +177,7 @@ class MainActivity:ComponentActivity(){
    return false
   }
   val started=engine.start()
-  if(!started) stopService(Intent(this,MicKeepAliveService::class.java))
+  if(!started) { lastStartFailure=engine.lastError; stopService(Intent(this,MicKeepAliveService::class.java)) }
   return started
  }
  private var lastStartFailure:String="Foreground microphone service could not start"
@@ -295,8 +295,7 @@ class MainActivity:ComponentActivity(){
    Divider(color=Color(0xFF2C3B4E));Setting(if(hindiUi)"रिवर्ब मिक्स" else "REVERB MIX",p.reverbMix,0f,1f,"%.0f%%".format(p.reverbMix*100)){change(p.copy(reverbMix=it))}
    Setting(if(hindiUi)"रूम साइज" else "ROOM SIZE",p.reverbSize,0f,1f,"%.0f%%".format(p.reverbSize*100)){change(p.copy(reverbSize=it))}
    Setting(if(hindiUi)"डिके" else "DECAY",p.reverbDecay,.5f,5f,"%.1fs".format(p.reverbDecay)){change(p.copy(reverbDecay=it))}
-   Toggle(if(hindiUi)"कंप्रेसर" else "COMPRESSOR",p.compressor){change(p.copy(compressor=it))};Toggle(if(hindiUi)"नॉइज़ गेट" else "NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it));Toggle(if(hindiUi)"पिंग-पोंग स्टीरियो" else "PING-PONG STEREO",p.pingPong){change(p.copy(pingPong=it))}
-   }
+   Toggle(if(hindiUi)"कंप्रेसर" else "COMPRESSOR",p.compressor){change(p.copy(compressor=it))};Toggle(if(hindiUi)"नॉइज़ गेट" else "NOISE GATE",p.noiseGate){change(p.copy(noiseGate=it))};Toggle(if(hindiUi)"पिंग-पोंग स्टीरियो" else "PING-PONG STEREO",p.pingPong){change(p.copy(pingPong=it))}
   }}
   Panel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text(if(hindiUi)"थीम" else "THEME",color=MUTED,fontSize=9.sp);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Classic Cream","Emerald Gold","Midnight Black","Ivory Silver").forEach{Mode(it,theme==it,Modifier.weight(1f),true){setTheme(it)}}}}}
  }
