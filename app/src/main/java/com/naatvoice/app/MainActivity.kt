@@ -364,14 +364,16 @@ class MainActivity:ComponentActivity(){
 @Composable private fun Panel(modifier:Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)),content=content)}
 @Composable private fun Knob(label:String,value:Float,unit:String,modifier:Modifier,min:Float,max:Float,disabled:Boolean,controlMode:KnobControlMode,onValue:(Float)->Unit){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
+ val latestFraction by rememberUpdatedState(fraction)
+ val latestOnValue by rememberUpdatedState(onValue)
  Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
   Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
-  Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max,controlMode,value){
+  Box(Modifier.fillMaxWidth().sizeIn(minWidth=48.dp,minHeight=48.dp).aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max,controlMode){
    if(!disabled) {
     awaitEachGesture {
      val down=awaitFirstDown(requireUnconsumed=false)
      down.consume()
-     var dragFraction=fraction
+     var dragFraction=latestFraction
      var lastY=down.position.y
      val cx=size.width/2f
      val cy=size.height/2f
@@ -396,7 +398,7 @@ class MainActivity:ComponentActivity(){
         dragFraction=(dragFraction+delta/270f*KNOB_SENSITIVITY).coerceIn(0f,1f)
        }
       }
-      onValue(min+(max-min)*dragFraction)
+      latestOnValue(min+(max-min)*dragFraction)
       change.consume()
      }
     }
