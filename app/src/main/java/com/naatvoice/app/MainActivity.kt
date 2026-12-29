@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.unit.dp
@@ -366,6 +367,7 @@ class MainActivity:ComponentActivity(){
  val fraction=((value-min)/(max-min)).coerceIn(0f,1f)
  val latestFraction by rememberUpdatedState(fraction)
  val latestOnValue by rememberUpdatedState(onValue)
+ val dragRangePx = with(LocalDensity.current) { 180.dp.toPx() }
  Column(modifier,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
   Text(label,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.25.sp,maxLines=1)
   Box(Modifier.fillMaxWidth().sizeIn(minWidth=48.dp,minHeight=48.dp).aspectRatio(1f).padding(2.dp).shadow(7.dp,CircleShape).pointerInput(disabled,min,max,controlMode){
@@ -377,7 +379,9 @@ class MainActivity:ComponentActivity(){
      var lastY=down.position.y
      val cx=size.width/2f
      val cy=size.height/2f
-     var lastAngle=Math.toDegrees(atan2((down.position.y-cy).toDouble(),(down.position.x-cx).toDouble())).toFloat()
+     val initialRadius = kotlin.math.hypot(down.position.x-cx,down.position.y-cy)
+     var lastAngle:Float? = if(initialRadius >= size.minDimension*.22f) Math.toDegrees(atan2((down.position.y-cy).toDouble(),(down.position.x-cx).toDouble())).toFloat() else null
+     val rotaryDeadZone = size.minDimension*.22f
      while(true) {
       val event=awaitPointerEvent()
       val change=event.changes.firstOrNull{it.id==down.id} ?: break
@@ -387,15 +391,23 @@ class MainActivity:ComponentActivity(){
        KnobControlMode.VERTICAL_DRAG -> {
         val deltaY=lastY-point.y
         lastY=point.y
-        dragFraction=(dragFraction+deltaY/180f*KNOB_SENSITIVITY).coerceIn(0f,1f)
+        dragFraction=(dragFraction+deltaY/dragRangePx*KNOB_SENSITIVITY).coerceIn(0f,1f)
        }
        KnobControlMode.ROTARY -> {
-        val angle=Math.toDegrees(atan2((point.y-cy).toDouble(),(point.x-cx).toDouble())).toFloat()
-        var delta=angle-lastAngle
-        if(delta>180f) delta-=360f
-        if(delta< -180f) delta+=360f
-        lastAngle=angle
-        dragFraction=(dragFraction+delta/270f*KNOB_SENSITIVITY).coerceIn(0f,1f)
+        val radius=kotlin.math.hypot(point.x-cx,point.y-cy)
+        if(radius < rotaryDeadZone) {
+         lastAngle=null
+        } else {
+         val angle=Math.toDegrees(atan2((point.y-cy).toDouble(),(point.x-cx).toDouble())).toFloat()
+         val previousAngle=lastAngle
+         if(previousAngle!=null) {
+          var delta=angle-previousAngle
+          if(delta>180f) delta-=360f
+          if(delta< -180f) delta+=360f
+          dragFraction=(dragFraction+delta/270f*KNOB_SENSITIVITY).coerceIn(0f,1f)
+         }
+         lastAngle=angle
+        }
        }
       }
       latestOnValue(min+(max-min)*dragFraction)
