@@ -380,8 +380,8 @@ class MainActivity:ComponentActivity(){
      val cx=size.width/2f
      val cy=size.height/2f
      val initialRadius = kotlin.math.hypot(down.position.x-cx,down.position.y-cy)
-     var lastAngle:Float? = if(initialRadius >= size.minDimension*.22f) Math.toDegrees(atan2((down.position.y-cy).toDouble(),(down.position.x-cx).toDouble())).toFloat() else null
-     val rotaryDeadZone = size.minDimension*.22f
+     var lastAngle:Float? = if(initialRadius >= minOf(size.width,size.height)*.22f) Math.toDegrees(atan2((down.position.y-cy).toDouble(),(down.position.x-cx).toDouble())).toFloat() else null
+     val rotaryDeadZone = minOf(size.width,size.height)*.22f
      while(true) {
       val event=awaitPointerEvent()
       val change=event.changes.firstOrNull{it.id==down.id} ?: break
@@ -417,7 +417,7 @@ class MainActivity:ComponentActivity(){
    }
   },contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
-    val c=center;val r=size.minDimension*.47f
+    val c=center;val r=minOf(size.width,size.height)*.47f
     drawCircle(Brush.radialGradient(listOf(Color(0xFF343A3F),Color(0xFF080A0C),Color(0xFF020304)),c,r),r,c)
     // Deep machined flutes around the black skirt: alternating raised ribs and shadow grooves.
     repeat(72){i->
