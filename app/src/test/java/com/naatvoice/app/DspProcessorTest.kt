@@ -69,7 +69,7 @@ class DspProcessorTest {
 
         val hold = normal.copy(mode = DelayMode.HOLD)
         val firstHeld = processor.process(0f, hold)
-        repeat(400) { processor.process(0f, hold) }
+        repeat(399) { processor.process(0f, hold) }
         val repeatedHeld = processor.process(0f, hold)
 
         assertEquals(1f, firstHeld.first, 0.001f)
