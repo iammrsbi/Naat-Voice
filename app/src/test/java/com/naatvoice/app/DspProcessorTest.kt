@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DspProcessorTest {
+    private fun process(processor: DspProcessor, input: Float, params: AudioParameters): Pair<Float, Float> {
+        val output = FloatArray(2)
+        processor.process(input, params, output)
+        return output[0] to output[1]
+    }
+
     @Test
     fun pingPongDelayAlternatesEchoBetweenLeftAndRightChannels() {
         val processor = DspProcessor(8_000)
@@ -26,7 +32,7 @@ class DspProcessorTest {
 
         for (sample in 0..800) {
             val input = if (sample == 0) 1f else 0f
-            val output = processor.process(input, params)
+            val output = process(processor, input, params)
             if (sample == 400) {
                 firstLeftEcho = output.first
                 firstRightEcho = output.second
@@ -46,10 +52,7 @@ class DspProcessorTest {
     @Test
     fun bypassReturnsDrySignalOnBothChannels() {
         val processor = DspProcessor(8_000)
-        val output = processor.process(
-            0.25f,
-            AudioParameters(bypass = true, masterGain = 1f)
-        )
+        val output = process(processor, 0.25f, AudioParameters(bypass = true, masterGain = 1f))
 
         assertEquals(0.25f, output.first, 0.001f)
         assertEquals(0.25f, output.second, 0.001f)
@@ -64,11 +67,11 @@ class DspProcessorTest {
             masterGain = 1f
         )
         for (sample in 0 until 400) {
-            processor.process(if (sample == 0) 1f else 0f, normal)
+            process(processor, if (sample == 0) 1f else 0f, normal)
         }
 
         val hold = normal.copy(mode = DelayMode.HOLD)
-        val firstHeld = processor.process(0f, hold)
+        val firstHeld = process(processor, 0f, hold)
         repeat(399) { processor.process(0f, hold) }
         val repeatedHeld = processor.process(0f, hold)
 
@@ -87,7 +90,7 @@ class DspProcessorTest {
 
         var tail = 0f
         repeat(1_321) { sample ->
-            val output = processor.process(if (sample == 0) 1f else 0f, params)
+            val output = process(processor, if (sample == 0) 1f else 0f, params)
             if (sample == 1_320) tail = kotlin.math.abs(output.first) + kotlin.math.abs(output.second)
         }
 
@@ -103,7 +106,7 @@ class DspProcessorTest {
                 compressor = false, noiseGate = false,
                 noiseReduction = noiseReduction, masterGain = 1f
             )
-            return processor.process(0.006f, params).first
+            return process(processor, 0.006f, params).first
         }
 
         assertTrue(
