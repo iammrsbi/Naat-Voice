@@ -16,9 +16,10 @@ internal class LiveWavRecorder {
 
     @Synchronized fun start(cacheDir: File): Boolean {
         if (active) return true
+        var stream: RandomAccessFile? = null
         return try {
             val target = File(cacheDir, "naat_voice_live_recording.wav")
-            val stream = RandomAccessFile(target, "rw")
+            stream = RandomAccessFile(target, "rw")
             stream.setLength(0)
             stream.write(ByteArray(44))
             file = target
@@ -26,7 +27,11 @@ internal class LiveWavRecorder {
             active = true
             true
         } catch (_: Throwable) {
+            try { stream?.close() } catch (_: Throwable) {}
             active = false
+            output = null
+            file?.delete()
+            file = null
             false
         }
     }
@@ -44,6 +49,10 @@ internal class LiveWavRecorder {
             stream.write(bytes)
         } catch (_: Throwable) {
             active = false
+            try { output?.close() } catch (_: Throwable) {}
+            output = null
+            file?.delete()
+            file = null
         }
     }
 
@@ -93,6 +102,8 @@ internal class LiveWavRecorder {
         active = false
         try { output?.close() } catch (_: Throwable) {}
         output = null
+        try { file?.delete() } catch (_: Throwable) {}
+        file = null
     }
 
     private fun writeIntLE(out: RandomAccessFile, value: Long) {
