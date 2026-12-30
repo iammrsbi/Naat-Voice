@@ -62,7 +62,7 @@ internal class LiveWavRecorder {
         active = false
         val target = file ?: return "Recording file unavailable"
         return try {
-            val stream = output ?: return "Recording stream unavailable"
+            val stream = output ?: run { target.delete(); file = null; return "Recording stream unavailable" }
             val dataSize = (stream.length() - 44L).coerceAtLeast(0L)
             stream.seek(0)
             stream.writeBytes("RIFF"); writeIntLE(stream, 36L + dataSize)
@@ -95,6 +95,8 @@ internal class LiveWavRecorder {
         } catch (t: Throwable) {
             try { output?.close() } catch (_: Throwable) {}
             output = null
+            try { target.delete() } catch (_: Throwable) {}
+            file = null
             "Recording save failed: " + (t.message ?: t.javaClass.simpleName)
         }
     }
