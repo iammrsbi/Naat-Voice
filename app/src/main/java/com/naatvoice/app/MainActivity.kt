@@ -95,6 +95,7 @@ class MainActivity:ComponentActivity(){
   var fileStatus by remember{mutableStateOf("Choose an audio file")}
   var playing by remember{mutableStateOf(false)}
   var processedPreviewReady by remember{mutableStateOf(false)}
+  var previewRequestId by remember{mutableIntStateOf(0)}
   var duration by remember{mutableIntStateOf(0)}
   var position by remember{mutableIntStateOf(0)}
   var volume by remember{mutableFloatStateOf(1f)}
@@ -123,7 +124,7 @@ class MainActivity:ComponentActivity(){
     }catch(t:Throwable){fileStatus=t.message?:"Unable to open audio"}
    }
   }
-  LaunchedEffect(p,fileUri){engine.update(p);if(fileUri!=null){processedPreviewReady=false;if(playing){try{player?.pause()}catch(_:Throwable){};playing=false;fileStatus="Effects changed • tap PLAY to rebuild preview"}}}
+  LaunchedEffect(p,fileUri){previewRequestId++;engine.update(p);if(fileUri!=null){processedPreviewReady=false;if(playing){try{player?.pause()}catch(_:Throwable){};playing=false;fileStatus="Effects changed • tap PLAY to rebuild preview"}}}
   LaunchedEffect(live){if(live){var waited=0;while(live&&!engine.isRunning&&waited<60){delay(50);waited++};if(live&&engine.isRunning)status="LIVE AUDIO RUNNING";if(live&&!engine.isRunning){status=engine.lastError.ifBlank{lastStartFailure};live=false};while(live&&engine.isRunning){inputMeter=engine.inputPeak;checkMeter=engine.checkPeak;outputMeter=engine.outputPeak;if(!engine.isRunning){if(recording){status=engine.stopRecording(this@MainActivity);recording=false}else{status=engine.lastError.ifBlank{"MIC STOPPED"}};live=false};delay(80)}};inputMeter=0f;checkMeter=0f;outputMeter=0f}
   LaunchedEffect(playing,fileUri){while(playing){try{position=player?.currentPosition?:position}catch(_:Throwable){};delay(250)}}
   DisposableEffect(Unit){onDispose{player?.release();player=null}}
@@ -151,7 +152,12 @@ class MainActivity:ComponentActivity(){
         if(source==null) fileStatus="Select an audio file first"
         else {
          fileStatus="Processing effects for preview…"
+         val requestId=previewRequestId
          WavExporter.export(this@MainActivity,source,p,previewOnly=true){result->
+          if(requestId!=previewRequestId){
+           if(result.startsWith("PREVIEW_FILE:")) java.io.File(result.removePrefix("PREVIEW_FILE:")).delete()
+           return@export
+          }
           if(result.startsWith("PREVIEW_FILE:")){
            try {
             player?.release()
