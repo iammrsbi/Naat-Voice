@@ -141,6 +141,8 @@ internal class DspProcessor(private val rate:Int){
  private val filters=Array(5){Biquad()};private val freqs=floatArrayOf(80f,250f,1000f,4000f,10000f);private val prev=FloatArray(5){999f}
  fun process(input:Float,p:AudioParameters):Pair<Float,Float>{
   var dry=input
+  // Conservative software downward expander for file processing; live mic also uses Android NoiseSuppressor when supported.
+  if(p.noiseReduction){val level=abs(dry);val reduction=when{level<=.003f->.12f;level>=.018f->1f;else->.12f+(level-.003f)/.015f*.88f};dry*=reduction}
   if(p.noiseGate){envelope=envelope*.995f+abs(dry)*.005f;if(envelope<.009f)dry=0f}
   for(i in 0..4){val g=p.eq.getOrElse(i){0f};if(prev[i]!=g){filters[i].setPeaking(rate.toFloat(),freqs[i],1f,g);prev[i]=g};dry=filters[i].process(dry)}
   if(p.compressor&&abs(dry)>.42f)dry=sign(dry)*(.42f+(abs(dry)-.42f)*.42f)
