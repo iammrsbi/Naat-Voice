@@ -95,6 +95,24 @@ class DspProcessorTest {
     }
 
     @Test
+    fun noiseReductionAttenuatesLowLevelNoiseInProcessedFiles() {
+        fun output(noiseReduction: Boolean): Float {
+            val processor = DspProcessor(8_000)
+            val params = AudioParameters(
+                delayMs = 50, echoMix = 0f, reverbMix = 0f,
+                compressor = false, noiseGate = false,
+                noiseReduction = noiseReduction, masterGain = 1f
+            )
+            return processor.process(0.006f, params).first
+        }
+
+        assertTrue(
+            "Noise reduction should attenuate low-level background noise",
+            kotlin.math.abs(output(true)) < kotlin.math.abs(output(false)) * 0.5f
+        )
+    }
+
+    @Test
     fun eqGainChangesSteadyToneLevel() {
         fun rms(gain: Float): Float {
             val processor = DspProcessor(8_000)
