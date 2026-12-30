@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 
+// Material 3 UI uses non-deprecated HorizontalDivider components.
 private val BG=Color(0xFF070B14)
 private val PANEL=Color(0xFF121D2D)
 private val accentState=mutableStateOf(Color(0xFF20E6D2))
