@@ -55,6 +55,7 @@ object WavExporter {
                 var channels = selectedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                 var pcmEncoding = AudioFormatEncoding.PCM_16
                 var dsp: DspProcessor? = null
+                val processed = FloatArray(2)
                 output = BufferedOutputStream(FileOutputStream(temp))
                 output.write(ByteArray(44))
                 var dataBytes = 0L
@@ -105,9 +106,9 @@ object WavExporter {
                                         }
                                     }
                                     mono /= channels.coerceAtLeast(1)
-                                    val pair = processor.process(mono, params)
-                                    val l = (pair.first.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
-                                    val r = (pair.second.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                                    processor.process(mono, params, processed)
+                                    val l = (processed[0].coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                                    val r = (processed[1].coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
                                     bytes[outPos++] = l.toByte(); bytes[outPos++] = (l.toInt() shr 8).toByte()
                                     bytes[outPos++] = r.toByte(); bytes[outPos++] = (r.toInt() shr 8).toByte()
                                 }
@@ -136,9 +137,9 @@ object WavExporter {
                     val tailBytes = ByteArray(chunkFrames * 4)
                     var tailPos = 0
                     repeat(chunkFrames) {
-                        val pair = tailProcessor.process(0f, params)
-                        val l = (pair.first.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
-                        val r = (pair.second.coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                        tailProcessor.process(0f, params, processed)
+                        val l = (processed[0].coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
+                        val r = (processed[1].coerceIn(-.98f, .98f) * 32767f).roundToInt().toShort()
                         tailBytes[tailPos++] = l.toByte(); tailBytes[tailPos++] = (l.toInt() shr 8).toByte()
                         tailBytes[tailPos++] = r.toByte(); tailBytes[tailPos++] = (r.toInt() shr 8).toByte()
                     }
