@@ -141,7 +141,8 @@ internal class DspProcessor(private val rate:Int){
  private val filters=Array(5){Biquad()};private val freqs=floatArrayOf(80f,250f,1000f,4000f,10000f);private val prev=FloatArray(5){999f}
  fun process(input:Float,p:AudioParameters,out:FloatArray){
   require(out.size >= 2) { "DSP output buffer must contain left and right samples" }
-  var dry=input
+  val safeInput=if(input.isFinite()) input.coerceIn(-1f,1f) else 0f
+  var dry=safeInput
   // Smooth the detector envelope to avoid sample-to-sample gain modulation and audible distortion.
   val magnitude=abs(dry)
   noiseEnvelope += (magnitude-noiseEnvelope) * if(magnitude>noiseEnvelope) .08f else .002f
@@ -161,7 +162,7 @@ internal class DspProcessor(private val rate:Int){
   revPosL=(revPosL+1)%revL.size;revPosR=(revPosR+1)%revR.size
   val hold=p.mode==DelayMode.HOLD;val dryMix=if(hold)0f else dry;val rv=if(hold)0f else p.reverbMix.coerceIn(0f,1f)*p.reverbSize.coerceIn(0f,1f);val echo=if(hold)1f else p.echoMix.coerceIn(0f,1f);val gain=p.masterGain.coerceIn(0f,1.5f)
   var l=(dryMix*(1f-echo*.45f)+wetL*echo+rl*rv)*gain;var r=(dryMix*(1f-echo*.45f)+wetR*echo+rr*rv)*gain
-  if(p.bypass){l=input*gain;r=input*gain};if(p.mode!=DelayMode.HOLD)pos=(pos+1)%left.size;out[0]=l;out[1]=r
+  if(p.bypass){l=safeInput*gain;r=safeInput*gain};if(p.mode!=DelayMode.HOLD)pos=(pos+1)%left.size;out[0]=l;out[1]=r
  }
 }
 private class Biquad{
