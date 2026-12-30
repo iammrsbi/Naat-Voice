@@ -19,11 +19,12 @@ internal class LiveWavRecorder {
         var stream: RandomAccessFile? = null
         return try {
             val target = File(cacheDir, "naat_voice_live_recording.wav")
-            stream = RandomAccessFile(target, "rw")
-            stream.setLength(0)
-            stream.write(ByteArray(44))
+            val opened = RandomAccessFile(target, "rw")
+            stream = opened
+            opened.setLength(0)
+            opened.write(ByteArray(44))
             file = target
-            output = stream
+            output = opened
             active = true
             true
         } catch (_: Throwable) {
