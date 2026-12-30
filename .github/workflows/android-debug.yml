@@ -1,5 +1,8 @@
 name: Android Debug APK
 on:
+  push:
+    branches:
+      - video-reference-rebuild
   workflow_dispatch:
 concurrency:
   group: naatvoice-debug-build
