@@ -72,8 +72,8 @@ class DspProcessorTest {
 
         val hold = normal.copy(mode = DelayMode.HOLD)
         val firstHeld = process(processor, 0f, hold)
-        repeat(399) { processor.process(0f, hold) }
-        val repeatedHeld = processor.process(0f, hold)
+        repeat(399) { process(processor, 0f, hold) }
+        val repeatedHeld = process(processor, 0f, hold)
 
         assertEquals(1f, firstHeld.first, 0.001f)
         assertEquals(1f, repeatedHeld.first, 0.001f)
@@ -128,7 +128,7 @@ class DspProcessorTest {
             var count = 0
             repeat(4_000) { sample ->
                 val input = kotlin.math.sin(2.0 * Math.PI * 1_000.0 * sample / 8_000.0).toFloat() * 0.2f
-                val output = processor.process(input, params).first
+                val output = process(processor, input, params).first
                 if (sample >= 2_000) {
                     sum += output * output
                     count++
