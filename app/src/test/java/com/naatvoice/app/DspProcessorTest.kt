@@ -53,4 +53,69 @@ class DspProcessorTest {
         assertEquals(0.25f, output.first, 0.001f)
         assertEquals(0.25f, output.second, 0.001f)
     }
+
+    @Test
+    fun holdRepeatsPreviouslyCapturedDelayBuffer() {
+        val processor = DspProcessor(8_000)
+        val normal = AudioParameters(
+            delayMs = 50, feedback = 0f, echoMix = 1f,
+            reverbMix = 0f, compressor = false, noiseGate = false,
+            masterGain = 1f
+        )
+        for (sample in 0 until 400) {
+            processor.process(if (sample == 0) 1f else 0f, normal)
+        }
+
+        val hold = normal.copy(mode = DelayMode.HOLD)
+        val firstHeld = processor.process(0f, hold)
+        repeat(400) { processor.process(0f, hold) }
+        val repeatedHeld = processor.process(0f, hold)
+
+        assertEquals(1f, firstHeld.first, 0.001f)
+        assertEquals(1f, repeatedHeld.first, 0.001f)
+    }
+
+    @Test
+    fun reverbProducesDelayedStereoTail() {
+        val processor = DspProcessor(8_000)
+        val params = AudioParameters(
+            delayMs = 50, echoMix = 0f, reverbMix = 1f,
+            reverbSize = 0.75f, reverbDecay = 2.8f,
+            compressor = false, noiseGate = false, masterGain = 1f
+        )
+
+        var tail = 0f
+        repeat(1_321) { sample ->
+            val output = processor.process(if (sample == 0) 1f else 0f, params)
+            if (sample == 1_320) tail = kotlin.math.abs(output.first) + kotlin.math.abs(output.second)
+        }
+
+        org.junit.Assert.assertTrue("Reverb tail should be audible", tail > 0.01f)
+    }
+
+    @Test
+    fun eqGainChangesSteadyToneLevel() {
+        fun rms(gain: Float): Float {
+            val processor = DspProcessor(8_000)
+            val params = AudioParameters(
+                echoMix = 0f, reverbMix = 0f, compressor = false,
+                noiseGate = false, eq = listOf(0f, 0f, gain, 0f, 0f),
+                masterGain = 1f
+            )
+            var sum = 0.0
+            var count = 0
+            repeat(4_000) { sample ->
+                val input = kotlin.math.sin(2.0 * Math.PI * 1_000.0 * sample / 8_000.0).toFloat() * 0.2f
+                val output = processor.process(input, params).first
+                if (sample >= 2_000) {
+                    sum += output * output
+                    count++
+                }
+            }
+            return kotlin.math.sqrt(sum / count).toFloat()
+        }
+
+        assertTrue("Positive EQ gain should raise the test tone", rms(6f) > rms(0f) * 1.2f)
+    }
+
 }
