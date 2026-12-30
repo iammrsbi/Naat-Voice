@@ -28,6 +28,8 @@ object WavExporter {
             var extractor: MediaExtractor? = null
             var decoder: MediaCodec? = null
             var resultMessage = "WAV export failed"
+            var output: BufferedOutputStream? = null
+            var keepTemp = false
             val temp = File(context.cacheDir, if (previewOnly) "naat_preview_${System.currentTimeMillis()}.wav" else "naat_export_${System.currentTimeMillis()}.wav")
             try {
                 extractor = MediaExtractor()
@@ -53,7 +55,7 @@ object WavExporter {
                 var channels = selectedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                 var pcmEncoding = AudioFormatEncoding.PCM_16
                 var dsp: DspProcessor? = null
-                var output = BufferedOutputStream(FileOutputStream(temp))
+                output = BufferedOutputStream(FileOutputStream(temp))
                 output.write(ByteArray(44))
                 var dataBytes = 0L
                 while (!outputDone) {
@@ -146,8 +148,10 @@ object WavExporter {
                 }
                 output.flush()
                 output.close()
+                output = null
                 writeHeader(temp, dataBytes, sampleRate, 2)
                 if (previewOnly) {
+                    keepTemp = true
                     resultMessage = "PREVIEW_FILE:" + temp.absolutePath
                 } else {
                 val displayName = "NaatVoice-" + System.currentTimeMillis() + ".wav"
@@ -172,6 +176,8 @@ object WavExporter {
             } catch (t: Throwable) {
                 resultMessage = "WAV export failed: " + (t.message ?: t.javaClass.simpleName)
             } finally {
+                try { output?.close() } catch (_: Throwable) {}
+                if (!keepTemp) temp.delete()
                 try { decoder?.stop() } catch (_: Throwable) {}
                 try { decoder?.release() } catch (_: Throwable) {}
                 try { extractor?.release() } catch (_: Throwable) {}
