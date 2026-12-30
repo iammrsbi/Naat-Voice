@@ -75,6 +75,7 @@ Preset("Custom Default",380,.35f,.40f,.30f,2.8f)
 class MainActivity:ComponentActivity(){
  private val engine get()=AudioRuntime.engine
  private var player:MediaPlayer?=null
+ private var previewFile:java.io.File?=null
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
  setContent {
   var page by remember{mutableStateOf(Page.PEDAL)}
@@ -109,6 +110,7 @@ class MainActivity:ComponentActivity(){
   val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
    if(uri!=null){
     fileUri=uri;fileName=contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}?:uri.lastPathSegment?.substringAfterLast('/')?:"Selected audio"
+    previewFile?.delete();previewFile=null
     fileStatus="Loading audio…";playing=false;processedPreviewReady=false;player?.release();player=null
     try{
      val mp=MediaPlayer()
@@ -153,7 +155,10 @@ class MainActivity:ComponentActivity(){
            try {
             player?.release()
             val preview=MediaPlayer()
-            preview.setDataSource(result.removePrefix("PREVIEW_FILE:"))
+            val generatedPreview=java.io.File(result.removePrefix("PREVIEW_FILE:"))
+            previewFile?.delete()
+            previewFile=generatedPreview
+            preview.setDataSource(generatedPreview.absolutePath)
             preview.setVolume(volume,volume)
             preview.isLooping=loop
             preview.setOnPreparedListener{prepared->duration=prepared.duration.coerceAtLeast(0);position=0;processedPreviewReady=true;prepared.start();playing=true;fileStatus="Playing processed preview"}
@@ -201,7 +206,7 @@ class MainActivity:ComponentActivity(){
   val routed=engine.setOutputBluetooth(bt,device)
   onStatus(if(routed) if(bt)"OUTPUT: BT CONNECT" else "OUTPUT: MOBILE SPEAKER" else engine.lastError)
  }
- override fun onDestroy(){player?.release();super.onDestroy()}
+ override fun onDestroy(){player?.release();player=null;previewFile?.delete();previewFile=null;super.onDestroy()}
 }
 
 @Composable private fun Meter(label:String,level:Float,modifier:Modifier){Column(modifier){Text(label,color=Color(0xFFE7B94D),fontSize=8.sp,fontWeight=FontWeight.Bold);LinearProgressIndicator(progress={level.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(6.dp),color=if(level>.88f)Color(0xFFFF5252) else Color(0xFF37D6A5),trackColor=Color(0xFF26364B));Text("%d%%".format((level.coerceIn(0f,1f)*100).toInt()),color=Color(0xFFB7C6D9),fontSize=7.sp)}}
