@@ -116,6 +116,18 @@ class DspProcessorTest {
     }
 
     @Test
+    fun nonFiniteInputDoesNotPoisonDspState() {
+        val processor = DspProcessor(8_000)
+        val params = AudioParameters(noiseReduction = true, masterGain = 1f)
+        val output = process(processor, Float.NaN, params)
+        assertTrue(output.first.isFinite())
+        assertTrue(output.second.isFinite())
+        val next = process(processor, 0.1f, params)
+        assertTrue(next.first.isFinite())
+        assertTrue(next.second.isFinite())
+    }
+
+    @Test
     fun eqGainChangesSteadyToneLevel() {
         fun rms(gain: Float): Float {
             val processor = DspProcessor(8_000)
