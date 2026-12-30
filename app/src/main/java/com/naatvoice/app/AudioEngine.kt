@@ -92,7 +92,7 @@ class AudioEngine {
  }
  private fun audioLoop(rec:AudioRecord,track:AudioTrack,rate:Int){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
-  val dsp=DspProcessor(rate);val src=ShortArray(256);val dst=ShortArray(512)
+  val dsp=DspProcessor(rate);val src=ShortArray(256);val dst=ShortArray(512);val sampleOut=FloatArray(2)
   while(running){
    try {
     var inPeak=0f;var dspPeak=0f;var outPeak=0f
@@ -102,9 +102,9 @@ class AudioEngine {
     for(i in 0 until count){
      val raw=src[i]/32768f
      inPeak=max(inPeak,abs(raw))
-     val pair=dsp.process(raw,params)
-     dspPeak=max(dspPeak,max(abs(pair.first),abs(pair.second)))
-     val left=softLimit(pair.first);val right=softLimit(pair.second)
+     dsp.process(raw,params,sampleOut)
+     dspPeak=max(dspPeak,max(abs(sampleOut[0]),abs(sampleOut[1])))
+     val left=softLimit(sampleOut[0]);val right=softLimit(sampleOut[1])
      outPeak=max(outPeak,max(abs(left),abs(right)))
      dst[i*2]=(left*32767f).toInt().toShort()
      dst[i*2+1]=(right*32767f).toInt().toShort()
@@ -137,12 +137,15 @@ class AudioEngine {
 internal class DspProcessor(private val rate:Int){
  private val left=FloatArray(rate*4);private val right=FloatArray(rate*4)
  private val revL=FloatArray(rate/5);private val revR=FloatArray(rate/4)
- private var pos=0;private var revPosL=0;private var revPosR=0;private var holdStart=0;private var holdPosition=0;private var holdLength=1;private var holding=false;private var lfo=0;private var envelope=0f
+ private var pos=0;private var revPosL=0;private var revPosR=0;private var holdStart=0;private var holdPosition=0;private var holdLength=1;private var holding=false;private var lfo=0;private var envelope=0f;private var noiseEnvelope=0f
  private val filters=Array(5){Biquad()};private val freqs=floatArrayOf(80f,250f,1000f,4000f,10000f);private val prev=FloatArray(5){999f}
- fun process(input:Float,p:AudioParameters):Pair<Float,Float>{
+ fun process(input:Float,p:AudioParameters,out:FloatArray){
+  require(out.size >= 2) { "DSP output buffer must contain left and right samples" }
   var dry=input
-  // Conservative software downward expander for file processing; live mic also uses Android NoiseSuppressor when supported.
-  if(p.noiseReduction){val level=abs(dry);val reduction=when{level<=.003f->.12f;level>=.018f->1f;else->.12f+(level-.003f)/.015f*.88f};dry*=reduction}
+  // Smooth the detector envelope to avoid sample-to-sample gain modulation and audible distortion.
+  val magnitude=abs(dry)
+  noiseEnvelope += (magnitude-noiseEnvelope) * if(magnitude>noiseEnvelope) .08f else .002f
+  if(p.noiseReduction){val level=noiseEnvelope;val reduction=when{level<=.003f->.12f;level>=.018f->1f;else->.12f+(level-.003f)/.015f*.88f};dry*=reduction}
   if(p.noiseGate){envelope=envelope*.995f+abs(dry)*.005f;if(envelope<.009f)dry=0f}
   for(i in 0..4){val g=p.eq.getOrElse(i){0f};if(prev[i]!=g){filters[i].setPeaking(rate.toFloat(),freqs[i],1f,g);prev[i]=g};dry=filters[i].process(dry)}
   if(p.compressor&&abs(dry)>.42f)dry=sign(dry)*(.42f+(abs(dry)-.42f)*.42f)
@@ -158,7 +161,7 @@ internal class DspProcessor(private val rate:Int){
   revPosL=(revPosL+1)%revL.size;revPosR=(revPosR+1)%revR.size
   val hold=p.mode==DelayMode.HOLD;val dryMix=if(hold)0f else dry;val rv=if(hold)0f else p.reverbMix.coerceIn(0f,1f)*p.reverbSize.coerceIn(0f,1f);val echo=if(hold)1f else p.echoMix.coerceIn(0f,1f);val gain=p.masterGain.coerceIn(0f,1.5f)
   var l=(dryMix*(1f-echo*.45f)+wetL*echo+rl*rv)*gain;var r=(dryMix*(1f-echo*.45f)+wetR*echo+rr*rv)*gain
-  if(p.bypass){l=input*gain;r=input*gain};if(p.mode!=DelayMode.HOLD)pos=(pos+1)%left.size;return Pair(l,r)
+  if(p.bypass){l=input*gain;r=input*gain};if(p.mode!=DelayMode.HOLD)pos=(pos+1)%left.size;out[0]=l;out[1]=r
  }
 }
 private class Biquad{
